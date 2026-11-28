@@ -16,4 +16,8 @@
             />
         @endforeach
     </div>
+
+    <p data-city-grid-selection aria-live="polite" class="mt-4 text-sm text-slate-600">
+        Geen gebied geselecteerd
+    </p>
 </section>

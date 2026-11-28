@@ -56,8 +56,44 @@ class CityGridTest extends TestCase
         $this->assertCount(12, $cells);
 
         foreach ($cells as $cell) {
-            $this->assertSame('Leeg', trim($cell->textContent));
+            $label = $cell->getElementsByTagName('span')->item(0);
+
+            $this->assertTrue($label->hasAttribute('data-city-cell-label'));
+            $this->assertSame('Leeg', trim($label->textContent));
         }
+    }
+
+    public function test_cells_are_unselected_buttons(): void
+    {
+        $cells = $this->cells($this->get('/')->getContent());
+
+        foreach ($cells as $cell) {
+            $this->assertSame('button', $cell->nodeName);
+            $this->assertSame('button', $cell->getAttribute('type'));
+            $this->assertSame('false', $cell->getAttribute('aria-pressed'));
+        }
+    }
+
+    public function test_each_cell_has_a_tooltip_with_its_position(): void
+    {
+        $xpath = $this->xpath($this->get('/')->getContent());
+
+        foreach ($xpath->query('//*[@data-city-cell]') as $cell) {
+            $tooltip = $xpath->query('.//*[@data-city-cell-tooltip]', $cell);
+            $position = "Rij {$cell->getAttribute('data-row')}, Kolom {$cell->getAttribute('data-col')}";
+
+            $this->assertCount(1, $tooltip);
+            $this->assertSame($position, trim($tooltip->item(0)->textContent));
+            $this->assertSame("{$position}: Leeg", $cell->getAttribute('aria-label'));
+        }
+    }
+
+    public function test_no_area_is_selected_initially(): void
+    {
+        $status = $this->xpath($this->get('/')->getContent())->query('//*[@data-city-grid-selection]');
+
+        $this->assertCount(1, $status);
+        $this->assertSame('Geen gebied geselecteerd', trim($status->item(0)->textContent));
     }
 
     public function test_grid_size_follows_the_configuration(): void
