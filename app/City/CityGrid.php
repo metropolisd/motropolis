@@ -16,11 +16,13 @@ final class CityGrid
 
     /**
      * @param  array<string, array{name: string, color: string}>  $destinations  keyed by position key, e.g. "2,3"
+     * @param  array<string, list<string>>  $functions  keyed by position key, e.g. "2,3"
      */
     public function __construct(
         public readonly int $rows,
         public readonly int $columns,
         array $destinations = [],
+        array $functions = [],
     ) {
         if ($rows < 1 || $columns < 1) {
             throw new InvalidArgumentException("Invalid grid size [{$rows}x{$columns}]: the grid needs at least one row and one column.");
@@ -29,14 +31,25 @@ final class CityGrid
         for ($row = 1; $row <= $rows; $row++) {
             for ($column = 1; $column <= $columns; $column++) {
                 $position = new GridPosition($row, $column);
+                $key = $position->key();
 
-                $this->areas[$position->key()] = new Area($position, $destinations[$position->key()] ?? null);
+                $this->areas[$key] = new Area(
+                    $position,
+                    $destinations[$key] ?? null,
+                    $functions[$key] ?? [],
+                );
             }
         }
 
         foreach (array_keys($destinations) as $key) {
             if (! isset($this->areas[$key])) {
                 throw new OutOfRangeException("Destination assigned to [{$key}], which is outside the {$rows}x{$columns} grid.");
+            }
+        }
+
+        foreach (array_keys($functions) as $key) {
+            if (! isset($this->areas[$key])) {
+                throw new OutOfRangeException("Functions assigned to [{$key}], which is outside the {$rows}x{$columns} grid.");
             }
         }
     }
@@ -46,6 +59,8 @@ final class CityGrid
         return new self(
             (int) config('metropolis.grid.rows'),
             (int) config('metropolis.grid.columns'),
+            config('metropolis.grid.destinations', []),
+            config('metropolis.grid.functions', []),
         );
     }
 
