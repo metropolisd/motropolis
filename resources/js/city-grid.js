@@ -167,6 +167,3 @@ export function initCityGrid(grid) {
 }
 
 document.querySelectorAll('[data-city-grid]').forEach(initCityGrid);
-
-
-
