@@ -1,3 +1,3 @@
 <x-layouts.app title="Stadsgebied">
-    <x-city-grid :columns="$columns" :cells="$cells" />
+    <x-city-grid :grid="$grid" />
 </x-layouts.app>

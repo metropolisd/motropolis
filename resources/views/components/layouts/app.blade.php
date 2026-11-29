@@ -12,12 +12,12 @@
     </head>
     <body class="min-h-screen bg-slate-100 font-sans text-slate-900 antialiased">
         <header class="border-b border-slate-200 bg-white">
-            <div class="mx-auto max-w-6xl px-6 py-4">
+            <div class="mx-auto max-w-6xl px-4 py-4 sm:px-6">
                 <h1 class="text-xl font-semibold">Metropolis van de Toekomst</h1>
             </div>
         </header>
 
-        <main class="mx-auto max-w-6xl px-6 py-8">
+        <main class="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
             {{ $slot }}
         </main>
     </body>

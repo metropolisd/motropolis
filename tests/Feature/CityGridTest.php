@@ -103,7 +103,74 @@ class CityGridTest extends TestCase
         $response = $this->get('/');
 
         $this->assertCount(10, $this->cells($response->getContent()));
-        $response->assertSee('repeat(5, minmax(0, 1fr))', false);
+        $response->assertSee('repeat(5, minmax(5rem, 1fr))', false);
+        $response->assertSee('2 rijen en 5 kolommen.');
+    }
+
+    public function test_grid_scrolls_horizontally_instead_of_shrinking_on_small_screens(): void
+    {
+        $xpath = $this->xpath($this->get('/')->getContent());
+
+        $grid = $xpath->query('//*[@data-city-grid-scroll]/*[@data-city-grid]');
+
+        $this->assertCount(1, $grid);
+        $this->assertStringContainsString('overflow-x-auto', $grid->item(0)->parentNode->getAttribute('class'));
+        $this->assertStringContainsString('minmax(5rem, 1fr)', $grid->item(0)->getAttribute('style'));
+    }
+
+    public function test_grid_is_a_labelled_group_with_keyboard_instructions(): void
+    {
+        $xpath = $this->xpath($this->get('/')->getContent());
+
+        $grid = $xpath->query('//*[@data-city-grid]')->item(0);
+        $instructions = $xpath->query('//*[@id="'.$grid->getAttribute('aria-describedby').'"]');
+
+        $this->assertSame('group', $grid->getAttribute('role'));
+        $this->assertSame('city-grid-title', $grid->getAttribute('aria-labelledby'));
+        $this->assertCount(1, $instructions);
+        $this->assertStringContainsString('3 rijen en 4 kolommen.', $instructions->item(0)->textContent);
+        $this->assertStringContainsString('pijltjestoetsen', $instructions->item(0)->textContent);
+    }
+
+    public function test_tooltips_are_hidden_from_screen_readers(): void
+    {
+        $xpath = $this->xpath($this->get('/')->getContent());
+
+        foreach ($xpath->query('//*[@data-city-cell-tooltip]') as $tooltip) {
+            $this->assertSame('true', $tooltip->getAttribute('aria-hidden'));
+        }
+    }
+
+    public function test_cells_have_a_visible_focus_style(): void
+    {
+        foreach ($this->cells($this->get('/')->getContent()) as $cell) {
+            $this->assertStringContainsString('focus-visible:outline-3', $cell->getAttribute('class'));
+        }
+    }
+
+    public function test_page_language_matches_the_dutch_content(): void
+    {
+        $html = $this->xpath($this->get('/')->getContent())->query('//html')->item(0);
+
+        $this->assertSame('nl', $html->getAttribute('lang'));
+    }
+
+    public function test_grid_exposes_its_dimensions(): void
+    {
+        $grid = $this->xpath($this->get('/')->getContent())->query('//*[@data-city-grid]')->item(0);
+
+        $this->assertSame('3', $grid->getAttribute('data-rows'));
+        $this->assertSame('4', $grid->getAttribute('data-columns'));
+    }
+
+    public function test_each_cell_is_identified_by_its_area_key(): void
+    {
+        foreach ($this->cells($this->get('/')->getContent()) as $cell) {
+            $this->assertSame(
+                $cell->getAttribute('data-row').','.$cell->getAttribute('data-col'),
+                $cell->getAttribute('data-area'),
+            );
+        }
     }
 
     private function xpath(string $html): DOMXPath
