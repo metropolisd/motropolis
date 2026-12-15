@@ -26,7 +26,13 @@
         </div>
     </div>
 
-    <p data-city-grid-selection aria-live="polite" class="mt-4 text-sm text-slate-600">
+    <p
+        data-city-grid-selection
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        class="mt-4 text-sm text-slate-600"
+    >
         Geen gebied geselecteerd
     </p>
 </section>

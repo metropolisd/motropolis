@@ -1,5 +1,7 @@
 <section
+    role="region"
     aria-labelledby="city-area-functions-title"
+    aria-describedby="city-area-functions-subtitle"
     data-city-area-functions
     class="mt-6 max-w-4xl rounded-lg bg-white p-4 shadow-sm sm:p-6"
 >
@@ -8,13 +10,24 @@
             Functies in gebied
         </h2>
 
-        <span
+        <p
+            id="city-area-functions-subtitle"
             data-city-area-functions-subtitle
             class="text-sm font-medium text-slate-600"
         >
             Geen gebied geselecteerd
-        </span>
+        </p>
     </div>
+
+    <!-- Screen-reader live region for immediate function list updates -->
+    <div
+        data-city-area-functions-announcement
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        class="sr-only"
+    ></div>
+</div>
 
     <p
         data-city-area-functions-empty
@@ -25,7 +38,8 @@
 
     <ul
         data-city-area-functions-list
-        aria-live="polite"
+        aria-labelledby="city-area-functions-title"
+        aria-describedby="city-area-functions-subtitle"
         hidden
         class="divide-y divide-slate-200 rounded-md border border-slate-200"
     ></ul>

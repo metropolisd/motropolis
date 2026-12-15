@@ -9,6 +9,7 @@ export function initCityGrid(grid) {
     const status = grid.closest('section')?.querySelector('[data-city-grid-selection]');
     const functionsPanel = document.querySelector('[data-city-area-functions]');
     const functionsSubtitle = functionsPanel?.querySelector('[data-city-area-functions-subtitle]');
+    const functionsAnnouncement = functionsPanel?.querySelector('[data-city-area-functions-announcement]');
     const functionsEmpty = functionsPanel?.querySelector('[data-city-area-functions-empty]');
     const functionsList = functionsPanel?.querySelector('[data-city-area-functions-list]');
 
@@ -30,7 +31,18 @@ export function initCityGrid(grid) {
         });
     }
 
-    function updateFunctionsList(cell) {
+    function announceFunctions(message) {
+        if (!functionsAnnouncement) {
+            return;
+        }
+
+        functionsAnnouncement.textContent = '';
+        requestAnimationFrame(() => {
+            functionsAnnouncement.textContent = message;
+        });
+    }
+
+    function updateFunctionsList(cell, shouldAnnounce = true) {
         if (!functionsPanel || !functionsSubtitle || !functionsEmpty || !functionsList) {
             return;
         }
@@ -42,6 +54,10 @@ export function initCityGrid(grid) {
             functionsEmpty.textContent = 'Selecteer een gebied in het stadsgebied om de bijbehorende functies te bekijken.';
             functionsEmpty.hidden = false;
             functionsList.hidden = true;
+
+            if (shouldAnnounce) {
+                announceFunctions('Selectie opgeheven. Geen gebied geselecteerd om functies weer te geven.');
+            }
 
             return;
         }
@@ -63,18 +79,34 @@ export function initCityGrid(grid) {
             functionsEmpty.hidden = false;
             functionsList.hidden = true;
 
+            if (shouldAnnounce) {
+                announceFunctions(`Functielijst bijgewerkt voor ${positionLabel}, ${areaName}: geen functies toegewezen.`);
+            }
+
             return;
         }
 
         functionsEmpty.hidden = true;
         functionsList.hidden = false;
 
-        functions.forEach((fn) => {
+        const functionNames = [];
+
+        functions.forEach((fn, index) => {
+            const name = typeof fn === 'string' ? fn : fn.name;
+            functionNames.push(name);
+
             const item = document.createElement('li');
             item.className = 'flex items-center justify-between px-4 py-3 text-sm text-slate-800';
-            item.textContent = typeof fn === 'string' ? fn : fn.name;
+            item.setAttribute('aria-label', `Functie ${index + 1} van ${functions.length}: ${name}`);
+            item.textContent = name;
             functionsList.appendChild(item);
         });
+
+        if (shouldAnnounce) {
+            announceFunctions(
+                `Functielijst bijgewerkt voor ${positionLabel}, ${areaName}: ${functions.length} ${functions.length === 1 ? 'functie' : 'functies'} beschikbaar (${functionNames.join(', ')}).`
+            );
+        }
     }
 
     function select(cell) {
@@ -87,12 +119,15 @@ export function initCityGrid(grid) {
         }
 
         if (status) {
-            status.textContent = cell
-                ? `Geselecteerd: Rij ${cell.dataset.row}, Kolom ${cell.dataset.col}`
-                : 'Geen gebied geselecteerd';
+            if (cell) {
+                const areaName = cell.dataset.areaName || 'Leeg';
+                status.textContent = `Geselecteerd: Rij ${cell.dataset.row}, Kolom ${cell.dataset.col} (${areaName})`;
+            } else {
+                status.textContent = 'Geen gebied geselecteerd';
+            }
         }
 
-        updateFunctionsList(cell);
+        updateFunctionsList(cell, true);
     }
 
     function targetFor(event, row, column) {
@@ -163,7 +198,7 @@ export function initCityGrid(grid) {
 
     const initiallySelected = grid.querySelector('[data-city-cell][aria-pressed="true"]');
     makeTabbable(initiallySelected ?? cells().item(0));
-    updateFunctionsList(initiallySelected);
+    updateFunctionsList(initiallySelected, false);
 }
 
 document.querySelectorAll('[data-city-grid]').forEach(initCityGrid);
