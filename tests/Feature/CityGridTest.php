@@ -217,6 +217,25 @@ class CityGridTest extends TestCase
         }
     }
 
+    public function test_functions_panel_is_rendered_with_initial_and_live_region_states(): void
+    {
+        $xpath = $this->xpath($this->get('/')->getContent());
+
+        $panel = $xpath->query('//*[@data-city-area-functions]');
+        $this->assertCount(1, $panel);
+
+        $subtitle = $xpath->query('.//*[@data-city-area-functions-subtitle]', $panel->item(0));
+        $empty = $xpath->query('.//*[@data-city-area-functions-empty]', $panel->item(0));
+        $list = $xpath->query('.//*[@data-city-area-functions-list]', $panel->item(0));
+        $announcement = $xpath->query('.//*[@data-city-area-functions-announcement]', $panel->item(0));
+
+        $this->assertSame('Geen gebied geselecteerd', trim($subtitle->item(0)->textContent));
+        $this->assertStringContainsString('Selecteer een gebied', trim($empty->item(0)->textContent));
+        $this->assertTrue($list->item(0)->hasAttribute('hidden'));
+        $this->assertSame('status', $announcement->item(0)->getAttribute('role'));
+        $this->assertSame('polite', $announcement->item(0)->getAttribute('aria-live'));
+    }
+
     private function xpath(string $html): DOMXPath
     {
         $document = new DOMDocument;

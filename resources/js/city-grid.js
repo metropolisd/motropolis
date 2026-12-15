@@ -47,7 +47,7 @@ export function initCityGrid(grid) {
             return;
         }
 
-        functionsList.innerHTML = '';
+        functionsList.replaceChildren();
 
         if (!cell) {
             functionsSubtitle.textContent = 'Geen gebied geselecteerd';
@@ -64,17 +64,49 @@ export function initCityGrid(grid) {
 
         const positionLabel = `Rij ${cell.dataset.row}, Kolom ${cell.dataset.col}`;
         const areaName = cell.dataset.areaName || 'Leeg';
-        let functions = [];
+        let functions;
 
         try {
             functions = JSON.parse(cell.dataset.functions || '[]');
         } catch {
-            functions = [];
+            functions = null;
         }
 
         functionsSubtitle.textContent = `${positionLabel} (${areaName})`;
 
-        if (!Array.isArray(functions) || functions.length === 0) {
+        const validFunctions = Array.isArray(functions) && functions.every((fn, index) => {
+            if (!fn || typeof fn !== 'object' || Array.isArray(fn)) {
+                return false;
+            }
+
+            if (typeof fn.id !== 'string' || fn.id.trim() === '') {
+                return false;
+            }
+
+            if (typeof fn.name !== 'string' || fn.name.trim() === '') {
+                return false;
+            }
+
+            if (fn.description !== null && fn.description !== undefined && typeof fn.description !== 'string') {
+                return false;
+            }
+
+            return true;
+        });
+
+        if (!validFunctions) {
+            functionsEmpty.textContent = 'De functies voor dit gebied konden niet worden geladen.';
+            functionsEmpty.hidden = false;
+            functionsList.hidden = true;
+
+            if (shouldAnnounce) {
+                announceFunctions(`De functies voor ${positionLabel}, ${areaName} konden niet worden geladen.`);
+            }
+
+            return;
+        }
+
+        if (functions.length === 0) {
             functionsEmpty.textContent = 'Dit gebied heeft nog geen functies.';
             functionsEmpty.hidden = false;
             functionsList.hidden = true;
@@ -92,13 +124,25 @@ export function initCityGrid(grid) {
         const functionNames = [];
 
         functions.forEach((fn, index) => {
-            const name = typeof fn === 'string' ? fn : fn.name;
-            functionNames.push(name);
+            functionNames.push(fn.name);
 
             const item = document.createElement('li');
-            item.className = 'flex items-center justify-between px-4 py-3 text-sm text-slate-800';
-            item.setAttribute('aria-label', `Functie ${index + 1} van ${functions.length}: ${name}`);
-            item.textContent = name;
+            item.className = 'flex flex-col gap-1 px-4 py-3 text-sm text-slate-800';
+            item.dataset.functionId = fn.id;
+            item.setAttribute('aria-label', `Functie ${index + 1} van ${functions.length}: ${fn.name}${fn.description ? `. ${fn.description}` : ''}`);
+
+            const name = document.createElement('span');
+            name.className = 'font-medium';
+            name.textContent = fn.name;
+            item.appendChild(name);
+
+            if (fn.description) {
+                const description = document.createElement('span');
+                description.className = 'text-slate-600';
+                description.textContent = fn.description;
+                item.appendChild(description);
+            }
+
             functionsList.appendChild(item);
         });
 
