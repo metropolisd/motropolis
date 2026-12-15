@@ -152,4 +152,104 @@ class CityGridTest extends TestCase
             'text' => ['a,b'],
         ];
     }
+
+    public function test_functions_are_mapped_and_resolved_from_the_catalog(): void
+    {
+        $catalog = [
+            'housing' => ['name' => 'Wonen', 'description' => 'Ruimte voor woningen.'],
+            'parks' => ['name' => 'Parken'],
+        ];
+
+        $grid = new CityGrid(3, 4, [], ['2,3' => ['housing', 'parks']], $catalog);
+        $area = $grid->areaAt(new GridPosition(2, 3));
+
+        $this->assertTrue($area->hasFunctions());
+        $this->assertSame([
+            ['id' => 'housing', 'name' => 'Wonen', 'description' => 'Ruimte voor woningen.'],
+            ['id' => 'parks', 'name' => 'Parken', 'description' => null],
+        ], $area->functions());
+    }
+
+    public function test_unmapped_area_has_no_functions(): void
+    {
+        $grid = new CityGrid(2, 2, [], ['1,2' => ['parks']], [
+            'parks' => ['name' => 'Parken'],
+        ]);
+
+        $area = $grid->areaAt(new GridPosition(1, 1));
+
+        $this->assertFalse($area->hasFunctions());
+        $this->assertSame([], $area->functions());
+    }
+
+    public function test_function_mapping_outside_the_grid_is_rejected(): void
+    {
+        $this->expectException(OutOfRangeException::class);
+
+        new CityGrid(3, 4, [], ['4,1' => ['parks']], [
+            'parks' => ['name' => 'Parken'],
+        ]);
+    }
+
+    public function test_unknown_function_identifier_is_rejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unknown function identifier [unknown]');
+
+        new CityGrid(3, 4, [], ['2,3' => ['unknown']], [
+            'parks' => ['name' => 'Parken'],
+        ]);
+    }
+
+    public function test_malformed_function_list_is_rejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        new CityGrid(3, 4, [], ['2,3' => 'parks'], [
+            'parks' => ['name' => 'Parken'],
+        ]);
+    }
+
+    public function test_duplicate_function_identifier_is_rejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Duplicate function identifier [parks]');
+
+        new CityGrid(3, 4, [], ['2,3' => ['parks', 'parks']], [
+            'parks' => ['name' => 'Parken'],
+        ]);
+    }
+
+    public function test_functions_can_be_retrieved_directly_by_position(): void
+    {
+        $grid = new CityGrid(2, 2, [], ['2,1' => ['parks']], [
+            'parks' => ['name' => 'Parken', 'description' => 'Groene ruimte.'],
+        ]);
+
+        $this->assertSame([
+            ['id' => 'parks', 'name' => 'Parken', 'description' => 'Groene ruimte.'],
+        ], $grid->functionsAt(new GridPosition(2, 1)));
+
+        $this->assertSame([], $grid->functionsAt(new GridPosition(1, 1)));
+    }
+
+    public function test_catalog_entry_requires_a_name(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('must define a non-empty name');
+
+        new CityGrid(2, 2, [], [], [
+            'parks' => ['description' => 'Groene ruimte.'],
+        ]);
+    }
+
+    public function test_catalog_description_must_be_a_string(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('has an invalid description');
+
+        new CityGrid(2, 2, [], [], [
+            'parks' => ['name' => 'Parken', 'description' => ['invalid']],
+        ]);
+    }
 }

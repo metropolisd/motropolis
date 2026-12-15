@@ -98,7 +98,12 @@ class CityGridTest extends TestCase
 
     public function test_grid_size_follows_the_configuration(): void
     {
-        config(['metropolis.grid.rows' => 2, 'metropolis.grid.columns' => 5]);
+        config([
+            'metropolis.grid.rows' => 2,
+            'metropolis.grid.columns' => 5,
+            'metropolis.grid.destinations' => [],
+            'metropolis.grid.functions' => [],
+        ]);
 
         $response = $this->get('/');
 
@@ -170,6 +175,45 @@ class CityGridTest extends TestCase
                 $cell->getAttribute('data-row').','.$cell->getAttribute('data-col'),
                 $cell->getAttribute('data-area'),
             );
+        }
+    }
+
+    public function test_configured_functions_are_exposed_on_the_matching_area(): void
+    {
+        config([
+            'metropolis.grid.function_catalog' => [
+                'housing' => ['name' => 'Wonen', 'description' => 'Ruimte voor woningen.'],
+                'parks' => ['name' => 'Parken'],
+            ],
+            'metropolis.grid.functions' => [
+                '2,3' => ['housing', 'parks'],
+            ],
+        ]);
+
+        $xpath = $this->xpath($this->get('/')->getContent());
+        $cell = $xpath->query('//*[@data-city-cell][@data-row="2"][@data-col="3"]')->item(0);
+
+        $functions = json_decode(html_entity_decode($cell->getAttribute('data-functions')), true);
+
+        $this->assertSame([
+            ['id' => 'housing', 'name' => 'Wonen', 'description' => 'Ruimte voor woningen.'],
+            ['id' => 'parks', 'name' => 'Parken', 'description' => null],
+        ], $functions);
+    }
+
+    public function test_unmapped_area_exposes_an_empty_function_list(): void
+    {
+        config([
+            'metropolis.grid.function_catalog' => [
+                'parks' => ['name' => 'Parken'],
+            ],
+            'metropolis.grid.functions' => [],
+        ]);
+
+        $xpath = $this->xpath($this->get('/')->getContent());
+
+        foreach ($xpath->query('//*[@data-city-cell]') as $cell) {
+            $this->assertSame([], json_decode(html_entity_decode($cell->getAttribute('data-functions')), true));
         }
     }
 
