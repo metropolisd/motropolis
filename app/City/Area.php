@@ -9,10 +9,12 @@ final class Area
 {
     /**
      * @param  array{name: string, color: string}|null  $destination
+     * @param  list<string>  $functions
      */
     public function __construct(
         public readonly GridPosition $position,
         public readonly ?array $destination = null,
+        public readonly array $functions = [],
     ) {}
 
     public function isEmpty(): bool
@@ -23,5 +25,10 @@ final class Area
     public function name(): string
     {
         return $this->destination['name'] ?? 'Leeg';
+    }
+
+    public function hasFunctions(): bool
+    {
+        return $this->functions !== [];
     }
 }

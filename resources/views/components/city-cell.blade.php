@@ -8,6 +8,8 @@
     type="button"
     data-city-cell
     data-area="{{ $position->key() }}"
+    data-area-name="{{ $area->name() }}"
+    data-functions='@json($area->functions)'
     data-row="{{ $position->row }}"
     data-col="{{ $position->column }}"
     aria-pressed="false"
