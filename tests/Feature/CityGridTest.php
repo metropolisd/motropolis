@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\City\CityGrid;
+use App\City\GridPosition;
 use DOMDocument;
 use DOMXPath;
 use Tests\TestCase;
@@ -189,10 +191,11 @@ class CityGridTest extends TestCase
             'metropolis.grid.functions' => [
                 '2,3' => ['housing', 'parks'],
             ],
+            'metropolis.quality_of_life.area_function_impacts' => [],
         ]);
 
         $xpath = $this->xpath($this->get('/')->getContent());
-        $cell = $xpath->query('//*[@data-city-cell][@data-row="2"][@data-col="3"]')->item(0);
+        $cell = $xpath->query('//*[@data-city-cell][@data-area="2,3"]')->item(0);
 
         $functions = json_decode(html_entity_decode($cell->getAttribute('data-functions')), true);
 
@@ -209,6 +212,7 @@ class CityGridTest extends TestCase
                 'parks' => ['name' => 'Parken'],
             ],
             'metropolis.grid.functions' => [],
+            'metropolis.quality_of_life.area_function_impacts' => [],
         ]);
 
         $xpath = $this->xpath($this->get('/')->getContent());
@@ -252,12 +256,25 @@ class CityGridTest extends TestCase
 
     public function test_configured_catalog_contains_the_acceptance_example_functions(): void
     {
-        $grid = \App\City\CityGrid::fromConfig();
+        $grid = CityGrid::fromConfig();
 
-        $this->assertSame([], $grid->areaAt(new \App\City\GridPosition(1, 4))->functions());
-        $this->assertContains('housing', array_column($grid->areaAt(new \App\City\GridPosition(1, 1))->functions(), 'id'));
-        $this->assertContains('parks', array_column($grid->areaAt(new \App\City\GridPosition(1, 1))->functions(), 'id'));
-        $this->assertContains('commercial', array_column($grid->areaAt(new \App\City\GridPosition(1, 3))->functions(), 'id'));
+        $this->assertSame([], $grid->areaAt(new GridPosition(1, 4))->functions());
+        $this->assertContains('housing', array_column($grid->areaAt(new GridPosition(1, 1))->functions(), 'id'));
+        $this->assertContains('parks', array_column($grid->areaAt(new GridPosition(1, 1))->functions(), 'id'));
+        $this->assertContains('commercial', array_column($grid->areaAt(new GridPosition(1, 3))->functions(), 'id'));
+    }
+
+    public function test_functions_expose_quality_of_life_impacts_for_the_grid_position(): void
+    {
+        $xpath = $this->xpath($this->get('/')->getContent());
+        $cell = $xpath->query('//*[@data-city-cell][@data-area="1,1"]')->item(0);
+
+        $functions = json_decode(html_entity_decode($cell->getAttribute('data-functions')), true);
+        $housing = collect($functions)->firstWhere('id', 'housing');
+
+        $this->assertSame(2, $housing['quality_of_life']['value']);
+        $this->assertSame('housing', $housing['quality_of_life']['category']);
+        $this->assertStringContainsString('drukte', $housing['quality_of_life']['explanation']);
     }
 
     public function test_explicit_aria_gridcell_semantics_and_coordinate_metadata(): void

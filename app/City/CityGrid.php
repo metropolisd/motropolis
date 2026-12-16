@@ -25,6 +25,7 @@ final class CityGrid
         array $destinations = [],
         array $functions = [],
         array $functionCatalog = [],
+        private readonly ?QualityOfLifeImpactModel $impactModel = null,
     ) {
         if ($rows < 1 || $columns < 1) {
             throw new InvalidArgumentException("Invalid grid size [{$rows}x{$columns}]: the grid needs at least one row and one column.");
@@ -90,13 +91,21 @@ final class CityGrid
                     throw new InvalidArgumentException("Function [{$functionId}] must define a non-empty name in the function catalog.");
                 }
 
-                $resolvedFunctions[$key][] = [
+                $functionEntry = [
                     'id' => $functionId,
                     'name' => $catalogEntry['name'],
                     'description' => isset($catalogEntry['description']) && is_string($catalogEntry['description'])
                         ? $catalogEntry['description']
                         : null,
                 ];
+
+                if ($this->impactModel?->hasImpactFor($functionId)) {
+                    $functionEntry['quality_of_life'] = $this->impactModel
+                        ->impactAt(GridPosition::fromKey($key), $functionId)
+                        ->toArray();
+                }
+
+                $resolvedFunctions[$key][] = $functionEntry;
             }
         }
 
@@ -130,13 +139,21 @@ final class CityGrid
 
     public static function fromConfig(): self
     {
+        $impactModel = QualityOfLifeImpactModel::fromConfig();
+
         return new self(
             (int) config('metropolis.grid.rows'),
             (int) config('metropolis.grid.columns'),
             config('metropolis.grid.destinations', []),
             config('metropolis.grid.functions', []),
             config('metropolis.grid.function_catalog', []),
+            $impactModel,
         );
+    }
+
+    public function qualityOfLifeImpactModel(): ?QualityOfLifeImpactModel
+    {
+        return $this->impactModel;
     }
 
     /**
