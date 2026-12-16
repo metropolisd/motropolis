@@ -9,8 +9,11 @@ class CityController extends Controller
 {
     public function index(): View
     {
+        $grid = CityGrid::fromConfig();
+
         return view('city.index', [
-            'grid' => CityGrid::fromConfig(),
+            'grid' => $grid,
+            'qualityOfLifeBaseline' => $grid->qualityOfLifeImpactModel()?->baseline ?? 50,
         ]);
     }
 }

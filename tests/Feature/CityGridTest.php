@@ -254,6 +254,19 @@ class CityGridTest extends TestCase
         $this->assertCount(1, $xpath->query('//*[@data-city-area-functions]'));
     }
 
+    public function test_quality_of_life_impact_panel_is_rendered_with_calculation_endpoint(): void
+    {
+        $xpath = $this->xpath($this->get('/')->getContent());
+        $panel = $xpath->query('//*[@data-city-quality-of-life]')->item(0);
+
+        $this->assertNotNull($panel);
+        $this->assertSame('50', $panel->getAttribute('data-baseline'));
+        $this->assertStringContainsString('/quality-of-life/assignment', $panel->getAttribute('data-calculate-url'));
+        $this->assertCount(1, $xpath->query('//*[@data-city-qol-benefits-list]'));
+        $this->assertCount(1, $xpath->query('//*[@data-city-qol-drawbacks-list]'));
+        $this->assertCount(1, $xpath->query('//meta[@name="csrf-token"]'));
+    }
+
     public function test_configured_catalog_contains_the_acceptance_example_functions(): void
     {
         $grid = CityGrid::fromConfig();

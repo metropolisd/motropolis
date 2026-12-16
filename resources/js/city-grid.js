@@ -1,3 +1,5 @@
+import { initQualityOfLifePanel } from './quality-of-life-ui';
+
 const DIRECTIONS = {
     ArrowUp: [ -1, 0 ],
     ArrowDown: [ 1, 0 ],
@@ -15,6 +17,21 @@ export function initCityGrid(grid) {
 
     const rows = Number(grid.dataset.rows);
     const columns = Number(grid.dataset.columns);
+    const qualityOfLife = initQualityOfLifePanel(document.querySelector('[data-city-quality-of-life]'), {
+        getAssignments: () => {
+            const assignments = {};
+
+            cells().forEach((cell) => {
+                const functionId = cell.dataset.assignedFunctionId;
+
+                if (functionId && cell.dataset.area) {
+                    assignments[cell.dataset.area] = functionId;
+                }
+            });
+
+            return assignments;
+        },
+    });
 
     function cells() {
         return grid.querySelectorAll('[data-city-cell]');
@@ -54,6 +71,7 @@ export function initCityGrid(grid) {
             functionsEmpty.textContent = 'Selecteer een gebied in het stadsgebied om de bijbehorende functies te bekijken.';
             functionsEmpty.hidden = false;
             functionsList.hidden = true;
+            qualityOfLife.reset();
 
             if (shouldAnnounce) {
                 announceFunctions('Selectie opgeheven. Geen gebied geselecteerd om functies weer te geven.');
@@ -63,6 +81,7 @@ export function initCityGrid(grid) {
         }
 
         const positionLabel = `Rij ${cell.dataset.row}, Kolom ${cell.dataset.col}`;
+        qualityOfLife.onAreaSelected(positionLabel);
         const areaName = cell.dataset.areaName || 'Leeg';
         const serializedFunctions = cell.dataset.functions;
         let functions;
@@ -152,6 +171,25 @@ export function initCityGrid(grid) {
                 description.textContent = fn.description;
                 button.appendChild(description);
             }
+
+            const previewAssignment = () => {
+                const selectedCell = grid.querySelector('[data-city-cell][aria-pressed="true"]');
+
+                if (!selectedCell?.dataset.area) {
+                    return;
+                }
+
+                const assignedFunctionId = selectedCell.dataset.assignedFunctionId;
+                const isAssigned = assignedFunctionId === fn.id;
+                const previewFunctionId = isAssigned ? null : fn.id;
+
+                qualityOfLife.schedulePreview(selectedCell.dataset.area, previewFunctionId, {
+                    mode: isAssigned ? 'remove' : 'assign',
+                });
+            };
+
+            button.addEventListener('mouseenter', previewAssignment);
+            button.addEventListener('focusin', previewAssignment);
 
             item.appendChild(button);
             functionsList.appendChild(item);
@@ -257,7 +295,7 @@ export function initCityGrid(grid) {
     });
 
     if (functionsPanel) {
-        functionsPanel.addEventListener('click', (event) => {
+        functionsPanel.addEventListener('click', async (event) => {
             const button = event.target.closest('[data-function-id]');
             const selectedCell = grid.querySelector('[data-city-cell][aria-pressed="true"]');
 
@@ -267,8 +305,20 @@ export function initCityGrid(grid) {
 
             const functionId = button.dataset.functionId;
             const functionName = button.querySelector('span')?.textContent?.trim() || functionId;
+            const isToggleOff = selectedCell.dataset.assignedFunctionId === functionId;
+            const nextFunctionId = isToggleOff ? null : functionId;
 
-            if (selectedCell.dataset.assignedFunctionId === functionId) {
+            const change = await qualityOfLife.refreshForAssignment(
+                selectedCell.dataset.area,
+                nextFunctionId,
+                { announceChange: true, confirmAssignment: true },
+            );
+
+            if (change === null) {
+                return;
+            }
+
+            if (isToggleOff) {
                 delete selectedCell.dataset.assignedFunctionId;
                 selectedCell.dataset.areaName = 'Leeg';
                 selectedCell.style.removeProperty('background-color');
