@@ -213,6 +213,7 @@ class CityGridTest extends TestCase
         $xpath = $this->xpath($this->get('/')->getContent());
 
         foreach ($xpath->query('//*[@data-city-cell]') as $cell) {
+            $this->assertTrue($cell->hasAttribute('data-functions'));
             $this->assertSame([], json_decode(html_entity_decode($cell->getAttribute('data-functions')), true));
         }
     }
@@ -234,6 +235,23 @@ class CityGridTest extends TestCase
         $this->assertTrue($list->item(0)->hasAttribute('hidden'));
         $this->assertSame('status', $announcement->item(0)->getAttribute('role'));
         $this->assertSame('polite', $announcement->item(0)->getAttribute('aria-live'));
+    }
+
+    public function test_only_one_functions_panel_is_rendered(): void
+    {
+        $xpath = $this->xpath($this->get('/')->getContent());
+
+        $this->assertCount(1, $xpath->query('//*[@data-city-area-functions]'));
+    }
+
+    public function test_configured_catalog_contains_the_acceptance_example_functions(): void
+    {
+        $grid = \App\City\CityGrid::fromConfig();
+
+        $this->assertSame([], $grid->areaAt(new \App\City\GridPosition(1, 4))->functions());
+        $this->assertContains('housing', array_column($grid->areaAt(new \App\City\GridPosition(1, 1))->functions(), 'id'));
+        $this->assertContains('parks', array_column($grid->areaAt(new \App\City\GridPosition(1, 1))->functions(), 'id'));
+        $this->assertContains('commercial', array_column($grid->areaAt(new \App\City\GridPosition(1, 3))->functions(), 'id'));
     }
 
     private function xpath(string $html): DOMXPath

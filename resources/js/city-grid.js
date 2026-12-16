@@ -64,12 +64,17 @@ export function initCityGrid(grid) {
 
         const positionLabel = `Rij ${cell.dataset.row}, Kolom ${cell.dataset.col}`;
         const areaName = cell.dataset.areaName || 'Leeg';
+        const serializedFunctions = cell.dataset.functions;
         let functions;
 
-        try {
-            functions = JSON.parse(cell.dataset.functions || '[]');
-        } catch {
+        if (serializedFunctions === undefined || serializedFunctions.trim() === '') {
             functions = null;
+        } else {
+            try {
+                functions = JSON.parse(serializedFunctions);
+            } catch {
+                functions = null;
+            }
         }
 
         functionsSubtitle.textContent = `${positionLabel} (${areaName})`;
