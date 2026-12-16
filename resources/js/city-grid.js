@@ -79,7 +79,7 @@ export function initCityGrid(grid) {
 
         functionsSubtitle.textContent = `${positionLabel} (${areaName})`;
 
-        const validFunctions = Array.isArray(functions) && functions.every((fn, index) => {
+        const validFunctions = Array.isArray(functions) && functions.every((fn) => {
             if (!fn || typeof fn !== 'object' || Array.isArray(fn)) {
                 return false;
             }

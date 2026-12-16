@@ -7,7 +7,7 @@
 >
     <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="city-area-functions-title" class="text-lg font-semibold">
-            Functies in gebied
+            Mogelijke functies in gebied
         </h2>
 
         <p
@@ -37,9 +37,10 @@
 
     <ul
         data-city-area-functions-list
+        tabindex="0"
         aria-labelledby="city-area-functions-title"
         aria-describedby="city-area-functions-subtitle"
         hidden
-        class="divide-y divide-slate-200 rounded-md border border-slate-200"
+        class="divide-y divide-slate-200 rounded-md border border-slate-200 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
     ></ul>
 </section>

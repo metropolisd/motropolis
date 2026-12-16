@@ -229,12 +229,17 @@ class CityGridTest extends TestCase
         $empty = $xpath->query('.//*[@data-city-area-functions-empty]', $panel->item(0));
         $list = $xpath->query('.//*[@data-city-area-functions-list]', $panel->item(0));
         $announcement = $xpath->query('.//*[@data-city-area-functions-announcement]', $panel->item(0));
+        $title = $xpath->query('.//h2[@id="city-area-functions-title"]', $panel->item(0));
 
         $this->assertSame('Geen gebied geselecteerd', trim($subtitle->item(0)->textContent));
         $this->assertStringContainsString('Selecteer een gebied', trim($empty->item(0)->textContent));
         $this->assertTrue($list->item(0)->hasAttribute('hidden'));
+        $this->assertSame('0', $list->item(0)->getAttribute('tabindex'));
+        $this->assertStringContainsString('focus-visible:outline-3', $list->item(0)->getAttribute('class'));
         $this->assertSame('status', $announcement->item(0)->getAttribute('role'));
         $this->assertSame('polite', $announcement->item(0)->getAttribute('aria-live'));
+        $this->assertCount(1, $title);
+        $this->assertSame('Mogelijke functies in gebied', trim($title->item(0)->textContent));
     }
 
     public function test_only_one_functions_panel_is_rendered(): void
