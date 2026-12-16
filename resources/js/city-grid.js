@@ -1,9 +1,21 @@
+import { initQualityOfLifePanel } from './quality-of-life-ui.js';
+
 const DIRECTIONS = {
     ArrowUp: [ -1, 0 ],
     ArrowDown: [ 1, 0 ],
     ArrowLeft: [ 0, -1 ],
     ArrowRight: [ 0, 1 ],
 };
+
+const FUNCTION_COLORS = {
+    housing: '#bbf7d0',
+    parks: '#86efac',
+    commercial: '#fde68a',
+};
+
+function positionOf(cell) {
+    return `Rij ${cell.dataset.row}, Kolom ${cell.dataset.col}`;
+}
 
 export function initCityGrid(grid) {
     const status = grid.closest('section')?.querySelector('[data-city-grid-selection]');
@@ -15,6 +27,22 @@ export function initCityGrid(grid) {
 
     const rows = Number(grid.dataset.rows);
     const columns = Number(grid.dataset.columns);
+    let assignmentQueue = Promise.resolve();
+    const qualityOfLife = initQualityOfLifePanel(document.querySelector('[data-city-quality-of-life]'), {
+        getAssignments: () => {
+            const assignments = {};
+
+            cells().forEach((cell) => {
+                const functionId = cell.dataset.assignedFunctionId;
+
+                if (functionId && cell.dataset.area) {
+                    assignments[cell.dataset.area] = functionId;
+                }
+            });
+
+            return assignments;
+        },
+    });
 
     function cells() {
         return grid.querySelectorAll('[data-city-cell]');
@@ -42,6 +70,57 @@ export function initCityGrid(grid) {
         });
     }
 
+    function updateFunctionButtons(cell, functions) {
+        functionsList.querySelectorAll('[data-function-id]').forEach((button, index) => {
+            const fn = functions[index];
+            const assigned = cell.dataset.assignedFunctionId === fn.id;
+            button.setAttribute('aria-pressed', String(assigned));
+            button.setAttribute('aria-label', `Functie ${index + 1} van ${functions.length}: ${fn.name}${fn.description ? `. ${fn.description}` : ''} Druk op Enter of spatie om ${assigned ? 'de toewijzing ongedaan te maken' : 'deze functie toe te wijzen'}.`);
+            const preview = button.parentElement.querySelector('[data-function-preview]');
+            preview?.setAttribute('aria-label', `Voorbeeld: ${fn.name} ${assigned ? 'verwijderen' : 'toewijzen'}`);
+        });
+    }
+
+    async function assignFunction(cell, fn, functions) {
+        const position = positionOf(cell);
+        const removing = cell.dataset.assignedFunctionId === fn.id;
+        const nextId = removing ? null : fn.id;
+        const action = `${fn.name} ${removing ? 'verwijderd' : 'toegewezen'}.`;
+
+        const confirmed = await qualityOfLife?.confirmAssignment(cell.dataset.area, nextId, position, action);
+        if (confirmed === false) {
+            return;
+        }
+
+        if (removing) {
+            delete cell.dataset.assignedFunctionId;
+            cell.style.removeProperty('background-color');
+        } else {
+            cell.dataset.assignedFunctionId = fn.id;
+            cell.style.backgroundColor = FUNCTION_COLORS[fn.id] || '#bae6fd';
+        }
+
+        const areaName = removing ? 'Leeg' : fn.name;
+        cell.dataset.areaName = areaName;
+        cell.setAttribute('aria-label', `${position}: ${areaName}`);
+        const label = cell.querySelector('[data-city-cell-label]');
+        if (label) {
+            label.textContent = areaName;
+        }
+
+        // The planner may have selected a different area while the calculation was running.
+        if (cell.getAttribute('aria-pressed') === 'true') {
+            if (status) {
+                status.textContent = `Geselecteerd: ${position} (${areaName})`;
+            }
+            functionsSubtitle.textContent = `${position} (${areaName})`;
+            updateFunctionButtons(cell, functions);
+        }
+        if (!qualityOfLife) {
+            announceFunctions(`${position}: ${action}`);
+        }
+    }
+
     function updateFunctionsList(cell, shouldAnnounce = true) {
         if (!functionsPanel || !functionsSubtitle || !functionsEmpty || !functionsList) {
             return;
@@ -54,6 +133,7 @@ export function initCityGrid(grid) {
             functionsEmpty.textContent = 'Selecteer een gebied in het stadsgebied om de bijbehorende functies te bekijken.';
             functionsEmpty.hidden = false;
             functionsList.hidden = true;
+            qualityOfLife?.selectArea(null);
 
             if (shouldAnnounce) {
                 announceFunctions('Selectie opgeheven. Geen gebied geselecteerd om functies weer te geven.');
@@ -62,7 +142,7 @@ export function initCityGrid(grid) {
             return;
         }
 
-        const positionLabel = `Rij ${cell.dataset.row}, Kolom ${cell.dataset.col}`;
+        const positionLabel = positionOf(cell);
         const areaName = cell.dataset.areaName || 'Leeg';
         const serializedFunctions = cell.dataset.functions;
         let functions;
@@ -99,6 +179,9 @@ export function initCityGrid(grid) {
             return true;
         });
 
+        const assigned = validFunctions && functions.find((fn) => fn.id === cell.dataset.assignedFunctionId);
+        qualityOfLife?.selectArea(cell.dataset.area, positionLabel, assigned);
+
         if (!validFunctions) {
             functionsEmpty.textContent = 'De functies voor dit gebied konden niet worden geladen.';
             functionsEmpty.hidden = false;
@@ -128,18 +211,16 @@ export function initCityGrid(grid) {
 
         const functionNames = [];
 
-        functions.forEach((fn, index) => {
+        functions.forEach((fn) => {
             functionNames.push(fn.name);
 
             const item = document.createElement('li');
-            item.className = 'p-1';
+            item.className = 'flex flex-wrap items-center gap-2 p-2 wrap-anywhere';
 
             const button = document.createElement('button');
             button.type = 'button';
-            button.className = 'flex w-full flex-col gap-1 rounded-md px-3 py-3 text-left text-sm text-slate-800 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-slate-900 aria-pressed:bg-sky-100 aria-pressed:ring-2 aria-pressed:ring-sky-600';
+            button.className = 'flex min-h-11 min-w-0 grow basis-48 flex-col gap-1 rounded-md px-3 py-3 text-left text-sm text-slate-800 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-slate-900 aria-pressed:bg-sky-100 aria-pressed:ring-2 aria-pressed:ring-sky-600';
             button.dataset.functionId = fn.id;
-            button.setAttribute('aria-pressed', cell.dataset.assignedFunctionId === fn.id ? 'true' : 'false');
-            button.setAttribute('aria-label', `Functie ${index + 1} van ${functions.length}: ${fn.name}${fn.description ? `. ${fn.description}` : ''} Druk op Enter of spatie om ${cell.dataset.assignedFunctionId === fn.id ? 'de toewijzing ongedaan te maken' : 'deze functie toe te wijzen'}.`);
 
             const name = document.createElement('span');
             name.className = 'font-medium';
@@ -153,9 +234,41 @@ export function initCityGrid(grid) {
                 button.appendChild(description);
             }
 
+            button.addEventListener('click', () => {
+                // Calculate each click against the grid left by the previous one.
+                assignmentQueue = assignmentQueue.then(() => assignFunction(cell, fn, functions));
+            });
             item.appendChild(button);
+
+            if (qualityOfLife) {
+                const preview = document.createElement('button');
+                preview.type = 'button';
+                preview.dataset.functionPreview = fn.id;
+                preview.textContent = 'Voorbeeld';
+                preview.className = 'min-h-11 rounded-md border border-slate-500 px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-slate-900';
+                preview.setAttribute('aria-controls', 'city-quality-of-life');
+                button.setAttribute('aria-controls', 'city-quality-of-life');
+
+                const previewAssignment = (trigger = null) => {
+                    const removing = cell.dataset.assignedFunctionId === fn.id;
+                    qualityOfLife.schedulePreview(
+                        cell.dataset.area,
+                        removing ? null : fn.id,
+                        `${positionLabel}, ${fn.name} ${removing ? 'verwijderen' : 'toewijzen'}.`,
+                        trigger,
+                    );
+                };
+                button.addEventListener('mouseenter', () => previewAssignment());
+                button.addEventListener('focusin', () => previewAssignment());
+                button.addEventListener('mouseleave', qualityOfLife.leaveFunction);
+                button.addEventListener('focusout', qualityOfLife.leaveFunction);
+                preview.addEventListener('click', () => previewAssignment(preview));
+                item.appendChild(preview);
+            }
+
             functionsList.appendChild(item);
         });
+        updateFunctionButtons(cell, functions);
 
         if (shouldAnnounce) {
             announceFunctions(
@@ -181,7 +294,7 @@ export function initCityGrid(grid) {
         if (status) {
             if (cell) {
                 const areaName = cell.dataset.areaName || 'Leeg';
-                status.textContent = `Geselecteerd: Rij ${cell.dataset.row}, Kolom ${cell.dataset.col} (${areaName})`;
+                status.textContent = `Geselecteerd: ${positionOf(cell)} (${areaName})`;
             } else {
                 status.textContent = 'Geen gebied geselecteerd';
             }
@@ -257,65 +370,6 @@ export function initCityGrid(grid) {
     });
 
     if (functionsPanel) {
-        functionsPanel.addEventListener('click', (event) => {
-            const button = event.target.closest('[data-function-id]');
-            const selectedCell = grid.querySelector('[data-city-cell][aria-pressed="true"]');
-
-            if (!button || !selectedCell) {
-                return;
-            }
-
-            const functionId = button.dataset.functionId;
-            const functionName = button.querySelector('span')?.textContent?.trim() || functionId;
-
-            if (selectedCell.dataset.assignedFunctionId === functionId) {
-                delete selectedCell.dataset.assignedFunctionId;
-                selectedCell.dataset.areaName = 'Leeg';
-                selectedCell.style.removeProperty('background-color');
-
-                const label = selectedCell.querySelector('[data-city-cell-label]');
-                if (label) {
-                    label.textContent = 'Leeg';
-                }
-
-                selectedCell.setAttribute('aria-label', `Rij ${selectedCell.dataset.row}, Kolom ${selectedCell.dataset.col}: Leeg`);
-
-                if (status) {
-                    status.textContent = `Geselecteerd: Rij ${selectedCell.dataset.row}, Kolom ${selectedCell.dataset.col} (Leeg)`;
-                }
-
-                updateFunctionsList(selectedCell, false);
-                functionsList?.querySelector(`[data-function-id="${functionId}"]`)?.focus();
-                announceFunctions(`Toewijzing ongedaan voor Rij ${selectedCell.dataset.row}, Kolom ${selectedCell.dataset.col}. De functie ${functionName} is verwijderd.`);
-                return;
-            }
-
-            selectedCell.dataset.assignedFunctionId = functionId;
-            selectedCell.dataset.areaName = functionName;
-
-            const colors = {
-                housing: '#bbf7d0',
-                parks: '#86efac',
-                commercial: '#fde68a',
-            };
-            selectedCell.style.backgroundColor = colors[functionId] || '#bae6fd';
-
-            const label = selectedCell.querySelector('[data-city-cell-label]');
-            if (label) {
-                label.textContent = functionName;
-            }
-
-            selectedCell.setAttribute('aria-label', `Rij ${selectedCell.dataset.row}, Kolom ${selectedCell.dataset.col}: ${functionName}`);
-
-            if (status) {
-                status.textContent = `Geselecteerd: Rij ${selectedCell.dataset.row}, Kolom ${selectedCell.dataset.col} (${functionName})`;
-            }
-
-            updateFunctionsList(selectedCell, false);
-            functionsList?.querySelector(`[data-function-id="${functionId}"]`)?.focus();
-            announceFunctions(`Functie ${functionName} toegewezen aan Rij ${selectedCell.dataset.row}, Kolom ${selectedCell.dataset.col}.`);
-        });
-
         functionsPanel.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') {
                 event.preventDefault();
@@ -354,5 +408,3 @@ export function initCityGrid(grid) {
     makeTabbable(initiallySelected ?? cells().item(0));
     updateFunctionsList(initiallySelected, false);
 }
-
-document.querySelectorAll('[data-city-grid]').forEach(initCityGrid);

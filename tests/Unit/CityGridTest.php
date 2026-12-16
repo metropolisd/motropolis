@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\City\CityGrid;
 use App\City\Direction;
 use App\City\GridPosition;
+use App\City\QualityOfLifeImpactModel;
 use InvalidArgumentException;
 use OutOfRangeException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -251,5 +252,36 @@ class CityGridTest extends TestCase
         new CityGrid(2, 2, [], [], [
             'parks' => ['name' => 'Parken', 'description' => ['invalid']],
         ]);
+    }
+
+    public function test_functions_include_quality_of_life_when_an_impact_model_is_provided(): void
+    {
+        $catalog = [
+            'parks' => [
+                'name' => 'Parken',
+                'impact' => [
+                    'value' => 5,
+                    'category' => 'green',
+                    'explanation' => 'Groen in dit gebied.',
+                ],
+            ],
+        ];
+
+        $impactModel = new QualityOfLifeImpactModel(50, [], [
+            '2,3' => [
+                'parks' => [
+                    'value' => 7,
+                    'explanation' => 'Extra groen op deze plek.',
+                ],
+            ],
+        ], 3, 4, $catalog);
+
+        $functions = (new CityGrid(3, 4, [], ['2,3' => ['parks']], $catalog, $impactModel))
+            ->areaAt(new GridPosition(2, 3))
+            ->functions();
+
+        $this->assertSame(7, $functions[0]['quality_of_life']['value']);
+        $this->assertSame('green', $functions[0]['quality_of_life']['category']);
+        $this->assertSame('Extra groen op deze plek.', $functions[0]['quality_of_life']['explanation']);
     }
 }

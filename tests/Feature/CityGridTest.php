@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\City\CityGrid;
+use App\City\GridPosition;
 use DOMDocument;
 use DOMXPath;
 use Tests\TestCase;
@@ -189,10 +191,11 @@ class CityGridTest extends TestCase
             'metropolis.grid.functions' => [
                 '2,3' => ['housing', 'parks'],
             ],
+            'metropolis.quality_of_life.area_function_impacts' => [],
         ]);
 
         $xpath = $this->xpath($this->get('/')->getContent());
-        $cell = $xpath->query('//*[@data-city-cell][@data-row="2"][@data-col="3"]')->item(0);
+        $cell = $xpath->query('//*[@data-city-cell][@data-area="2,3"]')->item(0);
 
         $functions = json_decode(html_entity_decode($cell->getAttribute('data-functions')), true);
 
@@ -209,6 +212,7 @@ class CityGridTest extends TestCase
                 'parks' => ['name' => 'Parken'],
             ],
             'metropolis.grid.functions' => [],
+            'metropolis.quality_of_life.area_function_impacts' => [],
         ]);
 
         $xpath = $this->xpath($this->get('/')->getContent());
@@ -250,14 +254,72 @@ class CityGridTest extends TestCase
         $this->assertCount(1, $xpath->query('//*[@data-city-area-functions]'));
     }
 
+    public function test_quality_of_life_impact_panel_is_rendered_with_calculation_endpoint(): void
+    {
+        $xpath = $this->xpath($this->get('/')->getContent());
+        $panel = $xpath->query('//*[@data-city-quality-of-life]')->item(0);
+
+        $this->assertNotNull($panel);
+        $this->assertSame('50', $panel->getAttribute('data-baseline'));
+        $this->assertStringContainsString('/quality-of-life/assignment', $panel->getAttribute('data-calculate-url'));
+        $this->assertCount(1, $xpath->query('//*[@data-city-qol-benefits-list]'));
+        $this->assertCount(1, $xpath->query('//*[@data-city-qol-drawbacks-list]'));
+        $this->assertCount(1, $xpath->query('//meta[@name="csrf-token"]'));
+    }
+
+    public function test_impact_panel_is_keyboard_reachable_and_labels_its_score_and_trade_offs(): void
+    {
+        $xpath = $this->xpath($this->get('/')->getContent());
+        $panel = $xpath->query('//*[@data-city-quality-of-life]')->item(0);
+
+        $this->assertSame('region', $panel->getAttribute('role'));
+        $this->assertSame('0', $panel->getAttribute('tabindex'));
+        $this->assertStringContainsString('focus-visible:outline-3', $panel->getAttribute('class'));
+        $this->assertCount(1, $xpath->query('.//h2[@id="'.$panel->getAttribute('aria-labelledby').'"]', $panel));
+        $this->assertSame('city-qol-score city-qol-subtitle', $panel->getAttribute('aria-describedby'));
+        $this->assertCount(1, $xpath->query('.//*[@id="city-qol-score"]//*[@data-city-qol-city-total]', $panel));
+        $this->assertCount(1, $xpath->query('.//*[@id="city-qol-subtitle"]', $panel));
+        $this->assertCount(1, $xpath->query('.//*[@data-city-qol-score-range][@aria-hidden="true"]', $panel));
+        $this->assertCount(1, $xpath->query('.//*[@data-city-qol-score-description]', $panel));
+
+        foreach (['benefits', 'drawbacks'] as $group) {
+            $list = $xpath->query(".//ul[@data-city-qol-{$group}-list]", $panel)->item(0);
+            $this->assertCount(1, $xpath->query('.//h3[@id="'.$list->getAttribute('aria-labelledby').'"]', $panel));
+        }
+    }
+
+    public function test_impact_panel_announces_results_loading_and_errors(): void
+    {
+        $xpath = $this->xpath($this->get('/')->getContent());
+        $panel = $xpath->query('//*[@data-city-quality-of-life]')->item(0);
+
+        $this->assertCount(1, $xpath->query('.//*[@data-city-qol-announcement][@role="status"][@aria-live="polite"][@aria-atomic="true"]', $panel));
+        $this->assertCount(1, $xpath->query('.//*[@data-city-qol-loading][@role="status"]', $panel));
+        $this->assertCount(1, $xpath->query('.//*[@data-city-qol-error][@role="alert"]', $panel));
+        $this->assertCount(1, $xpath->query('.//*[@data-city-qol-details][@aria-busy="false"]', $panel));
+    }
+
     public function test_configured_catalog_contains_the_acceptance_example_functions(): void
     {
-        $grid = \App\City\CityGrid::fromConfig();
+        $grid = CityGrid::fromConfig();
 
-        $this->assertSame([], $grid->areaAt(new \App\City\GridPosition(1, 4))->functions());
-        $this->assertContains('housing', array_column($grid->areaAt(new \App\City\GridPosition(1, 1))->functions(), 'id'));
-        $this->assertContains('parks', array_column($grid->areaAt(new \App\City\GridPosition(1, 1))->functions(), 'id'));
-        $this->assertContains('commercial', array_column($grid->areaAt(new \App\City\GridPosition(1, 3))->functions(), 'id'));
+        $this->assertSame([], $grid->areaAt(new GridPosition(1, 4))->functions());
+        $this->assertContains('housing', array_column($grid->areaAt(new GridPosition(1, 1))->functions(), 'id'));
+        $this->assertContains('parks', array_column($grid->areaAt(new GridPosition(1, 1))->functions(), 'id'));
+        $this->assertContains('commercial', array_column($grid->areaAt(new GridPosition(1, 3))->functions(), 'id'));
+    }
+
+    public function test_functions_expose_quality_of_life_impacts_for_the_grid_position(): void
+    {
+        $xpath = $this->xpath($this->get('/')->getContent());
+        $cell = $xpath->query('//*[@data-city-cell][@data-area="1,1"]')->item(0);
+
+        $functions = json_decode(html_entity_decode($cell->getAttribute('data-functions')), true);
+        $housing = collect($functions)->firstWhere('id', 'housing');
+
+        $this->assertSame(2, $housing['quality_of_life']['value']);
+        $this->assertSame('housing', $housing['quality_of_life']['category']);
+        $this->assertStringContainsString('drukte', $housing['quality_of_life']['explanation']);
     }
 
     public function test_explicit_aria_gridcell_semantics_and_coordinate_metadata(): void
