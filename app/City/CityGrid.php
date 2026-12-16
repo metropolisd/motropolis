@@ -17,15 +17,87 @@ final class CityGrid
     /**
      * @param  array<string, array{name: string, color: string}>  $destinations  keyed by position key, e.g. "2,3"
      * @param  array<string, list<string>>  $functions  keyed by position key, e.g. "2,3"
+     * @param  array<string, array{name: string, description?: string}>  $functionCatalog
      */
     public function __construct(
         public readonly int $rows,
         public readonly int $columns,
         array $destinations = [],
         array $functions = [],
+        array $functionCatalog = [],
     ) {
         if ($rows < 1 || $columns < 1) {
             throw new InvalidArgumentException("Invalid grid size [{$rows}x{$columns}]: the grid needs at least one row and one column.");
+        }
+
+        foreach (array_keys($destinations) as $key) {
+            if (! $this->validAreaKey((string) $key)) {
+                throw new OutOfRangeException("Destination assigned to [{$key}], which is outside the {$rows}x{$columns} grid.");
+            }
+        }
+
+        foreach (array_keys($functions) as $key) {
+            if (! $this->validAreaKey((string) $key)) {
+                throw new OutOfRangeException("Functions assigned to [{$key}], which is outside the {$rows}x{$columns} grid.");
+            }
+        }
+
+        foreach ($functionCatalog as $functionId => $catalogEntry) {
+            if (! is_string($functionId) || trim($functionId) === '') {
+                throw new InvalidArgumentException('Function catalog entries must use a non-empty string identifier.');
+            }
+
+            if (! is_array($catalogEntry)
+                || ! isset($catalogEntry['name'])
+                || ! is_string($catalogEntry['name'])
+                || trim($catalogEntry['name']) === '') {
+                throw new InvalidArgumentException("Function [{$functionId}] must define a non-empty name in the function catalog.");
+            }
+
+            if (isset($catalogEntry['description']) && ! is_string($catalogEntry['description'])) {
+                throw new InvalidArgumentException("Function [{$functionId}] has an invalid description; description must be a string or null.");
+            }
+        }
+
+        $resolvedFunctions = [];
+
+        foreach ($functions as $key => $functionIds) {
+            if (! is_array($functionIds) || ! array_is_list($functionIds)) {
+                throw new InvalidArgumentException("Functions assigned to [{$key}] must be a list of function identifiers.");
+            }
+
+            $resolvedFunctions[$key] = [];
+            $seenFunctionIds = [];
+
+            foreach ($functionIds as $functionId) {
+                if (! is_string($functionId) || $functionId === '') {
+                    throw new InvalidArgumentException("Functions assigned to [{$key}] contain an invalid function identifier.");
+                }
+
+                if (isset($seenFunctionIds[$functionId])) {
+                    throw new InvalidArgumentException("Duplicate function identifier [{$functionId}] assigned to [{$key}].");
+                }
+
+                $seenFunctionIds[$functionId] = true;
+
+                if (! isset($functionCatalog[$functionId])) {
+                    throw new InvalidArgumentException("Unknown function identifier [{$functionId}] assigned to [{$key}].");
+                }
+
+                $catalogEntry = $functionCatalog[$functionId];
+
+                if (! is_array($catalogEntry) || ! isset($catalogEntry['name']) || ! is_string($catalogEntry['name']) || trim($catalogEntry['name']) === '') {
+                    throw new InvalidArgumentException("Function [{$functionId}] must define a non-empty name in the function catalog.");
+                }
+
+                $resolvedFunctions[$key][] = [
+                    'id' => $functionId,
+                    'name' => $catalogEntry['name'],
+                    'description' => isset($catalogEntry['description']) && is_string($catalogEntry['description'])
+                        ? $catalogEntry['description']
+                        : null,
+                ];
+            }
         }
 
         for ($row = 1; $row <= $rows; $row++) {
@@ -36,22 +108,24 @@ final class CityGrid
                 $this->areas[$key] = new Area(
                     $position,
                     $destinations[$key] ?? null,
-                    $functions[$key] ?? [],
+                    $resolvedFunctions[$key] ?? [],
                 );
             }
         }
+    }
 
-        foreach (array_keys($destinations) as $key) {
-            if (! isset($this->areas[$key])) {
-                throw new OutOfRangeException("Destination assigned to [{$key}], which is outside the {$rows}x{$columns} grid.");
-            }
+    private function validAreaKey(string $key): bool
+    {
+        try {
+            $position = GridPosition::fromKey($key);
+        } catch (InvalidArgumentException) {
+            return false;
         }
 
-        foreach (array_keys($functions) as $key) {
-            if (! isset($this->areas[$key])) {
-                throw new OutOfRangeException("Functions assigned to [{$key}], which is outside the {$rows}x{$columns} grid.");
-            }
-        }
+        return $position->row >= 1
+            && $position->row <= $this->rows
+            && $position->column >= 1
+            && $position->column <= $this->columns;
     }
 
     public static function fromConfig(): self
@@ -61,6 +135,7 @@ final class CityGrid
             (int) config('metropolis.grid.columns'),
             config('metropolis.grid.destinations', []),
             config('metropolis.grid.functions', []),
+            config('metropolis.grid.function_catalog', []),
         );
     }
 
@@ -79,13 +154,24 @@ final class CityGrid
 
     public function contains(GridPosition $position): bool
     {
-        return $position->row <= $this->rows && $position->column <= $this->columns;
+        return $position->row >= 1
+            && $position->row <= $this->rows
+            && $position->column >= 1
+            && $position->column <= $this->columns;
     }
 
     public function areaAt(GridPosition $position): Area
     {
         return $this->areas[$position->key()]
             ?? throw new OutOfRangeException("Position [{$position->key()}] is outside the {$this->rows}x{$this->columns} grid.");
+    }
+
+    /**
+     * @return list<array{id: string, name: string, description: string|null}>
+     */
+    public function functionsAt(GridPosition $position): array
+    {
+        return $this->areaAt($position)->functions();
     }
 
     /**

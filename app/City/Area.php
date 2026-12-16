@@ -9,13 +9,21 @@ final class Area
 {
     /**
      * @param  array{name: string, color: string}|null  $destination
-     * @param  list<string>  $functions
+     * @param  list<array{id: string, name: string, description: string|null}>  $functions
      */
     public function __construct(
         public readonly GridPosition $position,
         public readonly ?array $destination = null,
         public readonly array $functions = [],
     ) {}
+
+    /**
+     * @return list<array{id: string, name: string, description: string|null}>
+     */
+    public function functions(): array
+    {
+        return $this->functions;
+    }
 
     public function isEmpty(): bool
     {

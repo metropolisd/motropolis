@@ -98,7 +98,12 @@ class CityGridTest extends TestCase
 
     public function test_grid_size_follows_the_configuration(): void
     {
-        config(['metropolis.grid.rows' => 2, 'metropolis.grid.columns' => 5]);
+        config([
+            'metropolis.grid.rows' => 2,
+            'metropolis.grid.columns' => 5,
+            'metropolis.grid.destinations' => [],
+            'metropolis.grid.functions' => [],
+        ]);
 
         $response = $this->get('/');
 
@@ -125,8 +130,9 @@ class CityGridTest extends TestCase
         $grid = $xpath->query('//*[@data-city-grid]')->item(0);
         $instructions = $xpath->query('//*[@id="'.$grid->getAttribute('aria-describedby').'"]');
 
-        $this->assertSame('group', $grid->getAttribute('role'));
-        $this->assertSame('city-grid-title', $grid->getAttribute('aria-labelledby'));
+        $this->assertSame('grid', $grid->getAttribute('role'));
+        $this->assertSame('3', $grid->getAttribute('aria-rowcount'));
+        $this->assertSame('4', $grid->getAttribute('aria-colcount'));
         $this->assertCount(1, $instructions);
         $this->assertStringContainsString('3 rijen en 4 kolommen.', $instructions->item(0)->textContent);
         $this->assertStringContainsString('pijltjestoetsen', $instructions->item(0)->textContent);
@@ -170,6 +176,109 @@ class CityGridTest extends TestCase
                 $cell->getAttribute('data-row').','.$cell->getAttribute('data-col'),
                 $cell->getAttribute('data-area'),
             );
+        }
+    }
+
+    public function test_configured_functions_are_exposed_on_the_matching_area(): void
+    {
+        config([
+            'metropolis.grid.function_catalog' => [
+                'housing' => ['name' => 'Wonen', 'description' => 'Ruimte voor woningen.'],
+                'parks' => ['name' => 'Parken'],
+            ],
+            'metropolis.grid.functions' => [
+                '2,3' => ['housing', 'parks'],
+            ],
+        ]);
+
+        $xpath = $this->xpath($this->get('/')->getContent());
+        $cell = $xpath->query('//*[@data-city-cell][@data-row="2"][@data-col="3"]')->item(0);
+
+        $functions = json_decode(html_entity_decode($cell->getAttribute('data-functions')), true);
+
+        $this->assertSame([
+            ['id' => 'housing', 'name' => 'Wonen', 'description' => 'Ruimte voor woningen.'],
+            ['id' => 'parks', 'name' => 'Parken', 'description' => null],
+        ], $functions);
+    }
+
+    public function test_unmapped_area_exposes_an_empty_function_list(): void
+    {
+        config([
+            'metropolis.grid.function_catalog' => [
+                'parks' => ['name' => 'Parken'],
+            ],
+            'metropolis.grid.functions' => [],
+        ]);
+
+        $xpath = $this->xpath($this->get('/')->getContent());
+
+        foreach ($xpath->query('//*[@data-city-cell]') as $cell) {
+            $this->assertTrue($cell->hasAttribute('data-functions'));
+            $this->assertSame([], json_decode(html_entity_decode($cell->getAttribute('data-functions')), true));
+        }
+    }
+
+    public function test_functions_panel_is_rendered_with_initial_and_live_region_states(): void
+    {
+        $xpath = $this->xpath($this->get('/')->getContent());
+
+        $panel = $xpath->query('//*[@data-city-area-functions]');
+        $this->assertCount(1, $panel);
+
+        $subtitle = $xpath->query('.//*[@data-city-area-functions-subtitle]', $panel->item(0));
+        $empty = $xpath->query('.//*[@data-city-area-functions-empty]', $panel->item(0));
+        $list = $xpath->query('.//*[@data-city-area-functions-list]', $panel->item(0));
+        $announcement = $xpath->query('.//*[@data-city-area-functions-announcement]', $panel->item(0));
+        $title = $xpath->query('.//h2[@id="city-area-functions-title"]', $panel->item(0));
+
+        $this->assertSame('Geen gebied geselecteerd', trim($subtitle->item(0)->textContent));
+        $this->assertStringContainsString('Selecteer een gebied', trim($empty->item(0)->textContent));
+        $this->assertTrue($list->item(0)->hasAttribute('hidden'));
+        $this->assertSame('0', $list->item(0)->getAttribute('tabindex'));
+        $this->assertStringContainsString('focus-visible:outline-3', $list->item(0)->getAttribute('class'));
+        $this->assertSame('status', $announcement->item(0)->getAttribute('role'));
+        $this->assertSame('polite', $announcement->item(0)->getAttribute('aria-live'));
+        $this->assertCount(1, $title);
+        $this->assertSame('Mogelijke functies in gebied', trim($title->item(0)->textContent));
+    }
+
+    public function test_only_one_functions_panel_is_rendered(): void
+    {
+        $xpath = $this->xpath($this->get('/')->getContent());
+
+        $this->assertCount(1, $xpath->query('//*[@data-city-area-functions]'));
+    }
+
+    public function test_configured_catalog_contains_the_acceptance_example_functions(): void
+    {
+        $grid = \App\City\CityGrid::fromConfig();
+
+        $this->assertSame([], $grid->areaAt(new \App\City\GridPosition(1, 4))->functions());
+        $this->assertContains('housing', array_column($grid->areaAt(new \App\City\GridPosition(1, 1))->functions(), 'id'));
+        $this->assertContains('parks', array_column($grid->areaAt(new \App\City\GridPosition(1, 1))->functions(), 'id'));
+        $this->assertContains('commercial', array_column($grid->areaAt(new \App\City\GridPosition(1, 3))->functions(), 'id'));
+    }
+
+    public function test_explicit_aria_gridcell_semantics_and_coordinate_metadata(): void
+    {
+        $xpath = $this->xpath($this->get('/')->getContent());
+
+        $grid = $xpath->query('//*[@data-city-grid]')->item(0);
+
+        $this->assertCount(3, $xpath->query('.//*[@role="row"]', $grid));
+
+        foreach ($xpath->query('.//*[@role="row"]', $grid) as $rowIndex => $row) {
+            $this->assertSame((string) ($rowIndex + 1), $row->getAttribute('aria-rowindex'));
+            $this->assertCount(4, $xpath->query('.//*[@role="gridcell"]', $row));
+        }
+
+        foreach ($this->cells($this->get('/')->getContent()) as $cell) {
+            $gridCell = $cell->parentNode;
+            $this->assertSame('gridcell', $gridCell->getAttribute('role'));
+            $this->assertSame('false', $gridCell->getAttribute('aria-selected'));
+            $this->assertSame($cell->getAttribute('data-row'), $gridCell->getAttribute('aria-rowindex'));
+            $this->assertSame($cell->getAttribute('data-col'), $gridCell->getAttribute('aria-colindex'));
         }
     }
 

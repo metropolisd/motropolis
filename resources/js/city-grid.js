@@ -47,7 +47,7 @@ export function initCityGrid(grid) {
             return;
         }
 
-        functionsList.innerHTML = '';
+        functionsList.replaceChildren();
 
         if (!cell) {
             functionsSubtitle.textContent = 'Geen gebied geselecteerd';
@@ -64,17 +64,54 @@ export function initCityGrid(grid) {
 
         const positionLabel = `Rij ${cell.dataset.row}, Kolom ${cell.dataset.col}`;
         const areaName = cell.dataset.areaName || 'Leeg';
-        let functions = [];
+        const serializedFunctions = cell.dataset.functions;
+        let functions;
 
-        try {
-            functions = JSON.parse(cell.dataset.functions || '[]');
-        } catch {
-            functions = [];
+        if (serializedFunctions === undefined || serializedFunctions.trim() === '') {
+            functions = null;
+        } else {
+            try {
+                functions = JSON.parse(serializedFunctions);
+            } catch {
+                functions = null;
+            }
         }
 
         functionsSubtitle.textContent = `${positionLabel} (${areaName})`;
 
-        if (!Array.isArray(functions) || functions.length === 0) {
+        const validFunctions = Array.isArray(functions) && functions.every((fn) => {
+            if (!fn || typeof fn !== 'object' || Array.isArray(fn)) {
+                return false;
+            }
+
+            if (typeof fn.id !== 'string' || fn.id.trim() === '') {
+                return false;
+            }
+
+            if (typeof fn.name !== 'string' || fn.name.trim() === '') {
+                return false;
+            }
+
+            if (fn.description !== null && fn.description !== undefined && typeof fn.description !== 'string') {
+                return false;
+            }
+
+            return true;
+        });
+
+        if (!validFunctions) {
+            functionsEmpty.textContent = 'De functies voor dit gebied konden niet worden geladen.';
+            functionsEmpty.hidden = false;
+            functionsList.hidden = true;
+
+            if (shouldAnnounce) {
+                announceFunctions(`De functies voor ${positionLabel}, ${areaName} konden niet worden geladen.`);
+            }
+
+            return;
+        }
+
+        if (functions.length === 0) {
             functionsEmpty.textContent = 'Dit gebied heeft nog geen functies.';
             functionsEmpty.hidden = false;
             functionsList.hidden = true;
@@ -92,13 +129,31 @@ export function initCityGrid(grid) {
         const functionNames = [];
 
         functions.forEach((fn, index) => {
-            const name = typeof fn === 'string' ? fn : fn.name;
-            functionNames.push(name);
+            functionNames.push(fn.name);
 
             const item = document.createElement('li');
-            item.className = 'flex items-center justify-between px-4 py-3 text-sm text-slate-800';
-            item.setAttribute('aria-label', `Functie ${index + 1} van ${functions.length}: ${name}`);
-            item.textContent = name;
+            item.className = 'p-1';
+
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'flex w-full flex-col gap-1 rounded-md px-3 py-3 text-left text-sm text-slate-800 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-slate-900 aria-pressed:bg-sky-100 aria-pressed:ring-2 aria-pressed:ring-sky-600';
+            button.dataset.functionId = fn.id;
+            button.setAttribute('aria-pressed', cell.dataset.assignedFunctionId === fn.id ? 'true' : 'false');
+            button.setAttribute('aria-label', `Functie ${index + 1} van ${functions.length}: ${fn.name}${fn.description ? `. ${fn.description}` : ''} Druk op Enter of spatie om ${cell.dataset.assignedFunctionId === fn.id ? 'de toewijzing ongedaan te maken' : 'deze functie toe te wijzen'}.`);
+
+            const name = document.createElement('span');
+            name.className = 'font-medium';
+            name.textContent = fn.name;
+            button.appendChild(name);
+
+            if (fn.description) {
+                const description = document.createElement('span');
+                description.className = 'text-slate-600';
+                description.textContent = fn.description;
+                button.appendChild(description);
+            }
+
+            item.appendChild(button);
             functionsList.appendChild(item);
         });
 
@@ -114,8 +169,13 @@ export function initCityGrid(grid) {
             selected.setAttribute('aria-pressed', 'false');
         });
 
+        grid.querySelectorAll('[data-city-grid-cell][aria-selected="true"]').forEach((selected) => {
+            selected.setAttribute('aria-selected', 'false');
+        });
+
         if (cell) {
             cell.setAttribute('aria-pressed', 'true');
+            cell.closest('[data-city-grid-cell]')?.setAttribute('aria-selected', 'true');
         }
 
         if (status) {
@@ -195,6 +255,100 @@ export function initCityGrid(grid) {
             target.focus();
         }
     });
+
+    if (functionsPanel) {
+        functionsPanel.addEventListener('click', (event) => {
+            const button = event.target.closest('[data-function-id]');
+            const selectedCell = grid.querySelector('[data-city-cell][aria-pressed="true"]');
+
+            if (!button || !selectedCell) {
+                return;
+            }
+
+            const functionId = button.dataset.functionId;
+            const functionName = button.querySelector('span')?.textContent?.trim() || functionId;
+
+            if (selectedCell.dataset.assignedFunctionId === functionId) {
+                delete selectedCell.dataset.assignedFunctionId;
+                selectedCell.dataset.areaName = 'Leeg';
+                selectedCell.style.removeProperty('background-color');
+
+                const label = selectedCell.querySelector('[data-city-cell-label]');
+                if (label) {
+                    label.textContent = 'Leeg';
+                }
+
+                selectedCell.setAttribute('aria-label', `Rij ${selectedCell.dataset.row}, Kolom ${selectedCell.dataset.col}: Leeg`);
+
+                if (status) {
+                    status.textContent = `Geselecteerd: Rij ${selectedCell.dataset.row}, Kolom ${selectedCell.dataset.col} (Leeg)`;
+                }
+
+                updateFunctionsList(selectedCell, false);
+                functionsList?.querySelector(`[data-function-id="${functionId}"]`)?.focus();
+                announceFunctions(`Toewijzing ongedaan voor Rij ${selectedCell.dataset.row}, Kolom ${selectedCell.dataset.col}. De functie ${functionName} is verwijderd.`);
+                return;
+            }
+
+            selectedCell.dataset.assignedFunctionId = functionId;
+            selectedCell.dataset.areaName = functionName;
+
+            const colors = {
+                housing: '#bbf7d0',
+                parks: '#86efac',
+                commercial: '#fde68a',
+            };
+            selectedCell.style.backgroundColor = colors[functionId] || '#bae6fd';
+
+            const label = selectedCell.querySelector('[data-city-cell-label]');
+            if (label) {
+                label.textContent = functionName;
+            }
+
+            selectedCell.setAttribute('aria-label', `Rij ${selectedCell.dataset.row}, Kolom ${selectedCell.dataset.col}: ${functionName}`);
+
+            if (status) {
+                status.textContent = `Geselecteerd: Rij ${selectedCell.dataset.row}, Kolom ${selectedCell.dataset.col} (${functionName})`;
+            }
+
+            updateFunctionsList(selectedCell, false);
+            functionsList?.querySelector(`[data-function-id="${functionId}"]`)?.focus();
+            announceFunctions(`Functie ${functionName} toegewezen aan Rij ${selectedCell.dataset.row}, Kolom ${selectedCell.dataset.col}.`);
+        });
+
+        functionsPanel.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                select(null);
+                return;
+            }
+
+            const buttons = [...(functionsList?.querySelectorAll('[data-function-id]') || [])];
+            const current = document.activeElement;
+            const index = buttons.indexOf(current);
+
+            if (index === -1) {
+                return;
+            }
+
+            let targetIndex;
+
+            if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+                targetIndex = (index + 1) % buttons.length;
+            } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+                targetIndex = (index - 1 + buttons.length) % buttons.length;
+            } else if (event.key === 'Home') {
+                targetIndex = 0;
+            } else if (event.key === 'End') {
+                targetIndex = buttons.length - 1;
+            } else {
+                return;
+            }
+
+            event.preventDefault();
+            buttons[targetIndex]?.focus();
+        });
+    }
 
     const initiallySelected = grid.querySelector('[data-city-cell][aria-pressed="true"]');
     makeTabbable(initiallySelected ?? cells().item(0));
