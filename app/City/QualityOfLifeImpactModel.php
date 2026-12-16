@@ -10,12 +10,12 @@ use OutOfRangeException;
  */
 final class QualityOfLifeImpactModel
 {
-    /** @var array<string, array{value: int, category: string, explanation: string}> */
+    /** @var array<string, array{value: int, category: string, explanation: string, removal_explanation: ?string}> */
     private array $defaultImpacts = [];
 
     /**
-     * @param  array<string, array{value?: int, category?: string, explanation?: string}>  $configuredDefaults  keyed by function id
-     * @param  array<string, array<string, array{value?: int, category?: string, explanation?: string}>>  $areaOverrides  keyed by position key, then function id
+     * @param  array<string, array{value?: int, category?: string, explanation?: string, removal_explanation?: string}>  $configuredDefaults  keyed by function id
+     * @param  array<string, array<string, array{value?: int, category?: string, explanation?: string, removal_explanation?: string}>>  $areaOverrides  keyed by position key, then function id
      * @param  array<string, array{name: string, description?: string, impact?: array}>  $functionCatalog
      */
     public function __construct(
@@ -125,6 +125,8 @@ final class QualityOfLifeImpactModel
             'value' => $override['value'] ?? $default['value'],
             'category' => $override['category'] ?? $default['category'],
             'explanation' => $override['explanation'] ?? $default['explanation'],
+            // A local override can reverse the effect, so never reuse an unrelated removal reason.
+            'removal_explanation' => $override === [] ? $default['removal_explanation'] : ($override['removal_explanation'] ?? null),
         ];
 
         return $this->toImpact($merged, "function [{$functionId}] at [{$position->key()}]");
@@ -195,8 +197,8 @@ final class QualityOfLifeImpactModel
     }
 
     /**
-     * @param  array{value?: mixed, category?: mixed, explanation?: mixed}  $definition
-     * @return array{value: int, category: string, explanation: string}
+     * @param  array{value?: mixed, category?: mixed, explanation?: mixed, removal_explanation?: mixed}  $definition
+     * @return array{value: int, category: string, explanation: string, removal_explanation: ?string}
      */
     private function parseImpactDefinition(array $definition, string $context): array
     {
@@ -218,18 +220,25 @@ final class QualityOfLifeImpactModel
             'value' => $definition['value'],
             'category' => $definition['category'],
             'explanation' => $definition['explanation'],
+            'removal_explanation' => $definition['removal_explanation'] ?? null,
         ];
     }
 
     /**
-     * @param  array{value: int, category: string, explanation: string}  $definition
+     * @param  array{value: int, category: string, explanation: string, removal_explanation: ?string}  $definition
      */
     private function toImpact(array $definition, string $context): QualityOfLifeImpact
     {
+        $removal = $definition['removal_explanation'];
+        if ($removal !== null && (! is_string($removal) || trim($removal) === '')) {
+            throw new InvalidArgumentException("Removal explanation for {$context} must be a non-empty string.");
+        }
+
         return new QualityOfLifeImpact(
             $definition['value'],
             $this->resolveCategory($definition['category'], $context),
             $definition['explanation'],
+            $removal,
         );
     }
 

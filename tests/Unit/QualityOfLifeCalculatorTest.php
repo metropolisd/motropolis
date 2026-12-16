@@ -90,6 +90,7 @@ class QualityOfLifeCalculatorTest extends TestCase
         $this->assertCount(2, $change->tradeOffs);
         $this->assertSame('removed', $change->tradeOffs[0]->kind);
         $this->assertSame(-5, $change->tradeOffs[0]->value);
+        $this->assertSame('Dit voordeel valt weg: Groen verbetert de lucht.', $change->tradeOffs[0]->explanation);
         $this->assertSame('assigned', $change->tradeOffs[1]->kind);
         $this->assertSame(3, $change->tradeOffs[1]->value);
     }

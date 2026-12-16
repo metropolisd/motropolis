@@ -1,30 +1,41 @@
 @props(['baseline', 'calculateUrl'])
 
 <section
+    id="city-quality-of-life"
     data-city-quality-of-life
     data-baseline="{{ $baseline }}"
     data-calculate-url="{{ $calculateUrl }}"
+    role="region"
+    tabindex="0"
     aria-labelledby="city-qol-title"
-    class="mt-6 max-w-4xl rounded-lg bg-white p-4 shadow-sm sm:p-6"
+    aria-describedby="city-qol-score city-qol-subtitle"
+    class="mt-6 w-full min-w-0 max-w-4xl scroll-mt-4 rounded-lg bg-white p-4 wrap-anywhere shadow-sm focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-slate-900 sm:p-6"
 >
-    <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+    <div class="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between">
         <h2 id="city-qol-title" class="text-lg font-semibold">
             Gevolgen voor leefkwaliteit
         </h2>
 
-        <p class="text-sm text-slate-600">
+        <p id="city-qol-score" class="text-sm text-slate-700 tabular-nums">
             Stadsscore:
-            <span data-city-qol-city-total class="font-semibold text-slate-900">{{ $baseline }}</span>
-            <span class="text-slate-500">(basis {{ $baseline }})</span>
+            <span data-city-qol-city-total class="text-lg font-semibold text-slate-900">{{ $baseline }}</span>
+            <span class="text-slate-600">(basis {{ $baseline }})</span>
         </p>
     </div>
 
-    <p
-        data-city-qol-subtitle
-        class="mb-3 text-sm font-medium text-slate-600"
-    >
-        Selecteer een gebied en een functie om de gevolgen te zien.
-    </p>
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p id="city-qol-subtitle" data-city-qol-subtitle class="text-sm font-medium text-slate-700">
+            Selecteer een gebied en een functie om de gevolgen te zien.
+        </p>
+        <button
+            type="button"
+            data-city-qol-close-preview
+            hidden
+            class="min-h-11 rounded-md border border-slate-500 px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+        >
+            Sluit voorbeeld
+        </button>
+    </div>
 
     <div data-city-qol-announcement role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>
 
@@ -32,37 +43,41 @@
         data-city-qol-empty
         class="rounded-md border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-600"
     >
-        Wijs een functie toe of beweeg over een functie in de lijst om voordelen, nadelen en het netto effect te bekijken.
+        Kies ‘Voorbeeld’ om de gevolgen te bekijken zonder de stadsscore te wijzigen.
+        Kies de functie zelf om die toe te wijzen of weer te verwijderen.
     </p>
 
-    <p data-city-qol-loading hidden class="text-sm text-slate-600">
+    <p data-city-qol-loading role="status" hidden class="text-sm text-slate-600">
         Leefkwaliteit berekenen…
     </p>
 
-    <p data-city-qol-error hidden class="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"></p>
+    <p data-city-qol-error role="alert" aria-atomic="true" hidden class="rounded-md border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900"></p>
 
-    <div data-city-qol-details hidden class="space-y-4">
+    <div data-city-qol-details aria-busy="false" hidden class="space-y-4">
         <div
             data-city-qol-net-effect
-            class="rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+            class="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm sm:px-4"
         >
-            <span class="font-medium text-slate-700">Netto effect op de stadsscore:</span>
-            <span data-city-qol-delta class="ml-1 font-semibold"></span>
-            <span data-city-qol-score-range class="ml-1 text-slate-600"></span>
+            <p class="flex flex-wrap items-baseline gap-x-2 gap-y-1 tabular-nums">
+                <span data-city-qol-outcome class="w-full font-semibold text-slate-900 sm:w-auto"></span>
+                <span data-city-qol-delta></span>
+                <span data-city-qol-score-range aria-hidden="true" class="text-slate-700"></span>
+                <span data-city-qol-score-description class="sr-only"></span>
+            </p>
+            <p data-city-qol-comparison hidden class="mt-2 text-slate-700"></p>
         </div>
 
-        <div data-city-qol-benefits hidden>
-            <h3 class="mb-2 text-sm font-semibold text-emerald-800">Voordelen</h3>
-            <ul data-city-qol-benefits-list class="space-y-2"></ul>
+        <div class="flex flex-col gap-4 sm:flex-row">
+            <div data-city-qol-benefits hidden class="min-w-0 sm:flex-1">
+                <h3 id="city-qol-benefits-title" class="mb-2 font-semibold text-emerald-800">Voordelen</h3>
+                <ul data-city-qol-benefits-list role="list" aria-labelledby="city-qol-benefits-title" class="space-y-2"></ul>
+            </div>
+            <div data-city-qol-drawbacks hidden class="min-w-0 sm:flex-1">
+                <h3 id="city-qol-drawbacks-title" class="mb-2 font-semibold text-amber-900">Nadelen</h3>
+                <ul data-city-qol-drawbacks-list role="list" aria-labelledby="city-qol-drawbacks-title" class="space-y-2"></ul>
+            </div>
         </div>
 
-        <div data-city-qol-drawbacks hidden>
-            <h3 class="mb-2 text-sm font-semibold text-amber-900">Nadelen</h3>
-            <ul data-city-qol-drawbacks-list class="space-y-2"></ul>
-        </div>
-
-        <p data-city-qol-neutral hidden class="text-sm text-slate-600">
-            Deze toewijzing heeft geen meetbaar positief of negatief effect op de leefkwaliteit.
-        </p>
+        <p data-city-qol-neutral hidden class="text-sm text-slate-600"></p>
     </div>
 </section>

@@ -11,7 +11,21 @@ final class QualityOfLifeImpact
         public readonly int $value,
         public readonly ImpactCategory $category,
         public readonly string $explanation,
+        public readonly ?string $removalExplanation = null,
     ) {}
+
+    public function explainRemoval(): string
+    {
+        if ($this->removalExplanation !== null) {
+            return $this->removalExplanation;
+        }
+
+        return match (true) {
+            $this->value > 0 => "Dit voordeel valt weg: {$this->explanation}",
+            $this->value < 0 => "Dit nadeel valt weg: {$this->explanation}",
+            default => 'Het verwijderen van deze functie verandert de stadsscore niet.',
+        };
+    }
 
     /**
      * @return array{value: int, category: string, category_label: string, explanation: string}

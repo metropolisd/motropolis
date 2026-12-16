@@ -22,7 +22,8 @@ return [
                 'impact' => [
                     'value' => 3,
                     'category' => 'housing',
-                    'explanation' => 'Wonen verbetert de leefbaarheid door nabijheid van voorzieningen en gemeenschap.',
+                    'explanation' => 'Bewoners wonen dicht bij voorzieningen en kunnen elkaar makkelijker ontmoeten.',
+                    'removal_explanation' => 'Er is hier minder ruimte voor woningen dicht bij voorzieningen en ontmoetingsplekken.',
                 ],
             ],
             'parks' => [
@@ -31,7 +32,8 @@ return [
                 'impact' => [
                     'value' => 5,
                     'category' => 'green',
-                    'explanation' => 'Groen verlaagt stress en verbetert luchtkwaliteit en biodiversiteit.',
+                    'explanation' => 'Een park biedt ruimte om te ontspannen, verbetert de luchtkwaliteit en trekt planten en dieren aan.',
+                    'removal_explanation' => 'Zonder park hebben bewoners minder ruimte om te ontspannen en vervalt het voordeel voor de luchtkwaliteit en de natuur.',
                 ],
             ],
             'commercial' => [
@@ -40,7 +42,8 @@ return [
                 'impact' => [
                     'value' => 2,
                     'category' => 'economy',
-                    'explanation' => 'Commerciële functies versterken de lokale economie en voorzieningen.',
+                    'explanation' => 'Winkels en horeca zorgen voor werk en brengen voorzieningen dichter bij bewoners.',
+                    'removal_explanation' => 'Er is minder ruimte voor lokale winkels en horeca. Dat beperkt de werkgelegenheid en het aanbod in de buurt.',
                 ],
             ],
         ],
@@ -75,14 +78,16 @@ return [
             '1,1' => [
                 'housing' => [
                     'value' => 2,
-                    'explanation' => 'Extra woningen op deze hoek dragen iets minder bij door drukte en minder groen.',
+                    'explanation' => 'Extra woningen bieden hier woonruimte dicht bij voorzieningen. Door de drukte en het gebrek aan groen is de winst kleiner dan elders.',
+                    'removal_explanation' => 'De buurt verliest woonruimte dicht bij voorzieningen. De afname van de drukte weegt daar niet tegenop.',
                 ],
             ],
             // Commercial in row 1 column 3 creates more traffic; trade-off vs. default.
             '1,3' => [
                 'commercial' => [
                     'value' => -1,
-                    'explanation' => 'Zware verkeersdruk in dit gebied vermindert de leefkwaliteit ondanks economische winst.',
+                    'explanation' => 'Winkels zorgen voor werk, maar het extra verkeer op deze drukke plek weegt zwaarder dan de economische winst.',
+                    'removal_explanation' => 'Zonder de winkels neemt de verkeersdruk af. Dat voordeel weegt hier zwaarder dan het verlies aan werkgelegenheid.',
                 ],
             ],
         ],

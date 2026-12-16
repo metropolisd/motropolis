@@ -92,6 +92,7 @@ final class QualityOfLifeCalculator
     private function tradeOffs(GridPosition $position, ?string $previousFunctionId, ?string $newFunctionId): array
     {
         $tradeOffs = [];
+        $names = array_column($this->grid->functionsAt($position), 'name', 'id');
 
         if ($previousFunctionId !== null && $previousFunctionId !== $newFunctionId) {
             $removed = $this->impactModel->impactAt($position, $previousFunctionId);
@@ -99,9 +100,10 @@ final class QualityOfLifeCalculator
             $tradeOffs[] = new QualityOfLifeTradeOff(
                 'removed',
                 $previousFunctionId,
+                $names[$previousFunctionId],
                 -$removed->value,
                 $removed->category,
-                "Verwijderen: {$removed->explanation}",
+                $removed->explainRemoval(),
             );
         }
 
@@ -111,6 +113,7 @@ final class QualityOfLifeCalculator
             $tradeOffs[] = new QualityOfLifeTradeOff(
                 'assigned',
                 $newFunctionId,
+                $names[$newFunctionId],
                 $assigned->value,
                 $assigned->category,
                 $assigned->explanation,

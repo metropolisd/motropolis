@@ -267,6 +267,38 @@ class CityGridTest extends TestCase
         $this->assertCount(1, $xpath->query('//meta[@name="csrf-token"]'));
     }
 
+    public function test_impact_panel_is_keyboard_reachable_and_labels_its_score_and_trade_offs(): void
+    {
+        $xpath = $this->xpath($this->get('/')->getContent());
+        $panel = $xpath->query('//*[@data-city-quality-of-life]')->item(0);
+
+        $this->assertSame('region', $panel->getAttribute('role'));
+        $this->assertSame('0', $panel->getAttribute('tabindex'));
+        $this->assertStringContainsString('focus-visible:outline-3', $panel->getAttribute('class'));
+        $this->assertCount(1, $xpath->query('.//h2[@id="'.$panel->getAttribute('aria-labelledby').'"]', $panel));
+        $this->assertSame('city-qol-score city-qol-subtitle', $panel->getAttribute('aria-describedby'));
+        $this->assertCount(1, $xpath->query('.//*[@id="city-qol-score"]//*[@data-city-qol-city-total]', $panel));
+        $this->assertCount(1, $xpath->query('.//*[@id="city-qol-subtitle"]', $panel));
+        $this->assertCount(1, $xpath->query('.//*[@data-city-qol-score-range][@aria-hidden="true"]', $panel));
+        $this->assertCount(1, $xpath->query('.//*[@data-city-qol-score-description]', $panel));
+
+        foreach (['benefits', 'drawbacks'] as $group) {
+            $list = $xpath->query(".//ul[@data-city-qol-{$group}-list]", $panel)->item(0);
+            $this->assertCount(1, $xpath->query('.//h3[@id="'.$list->getAttribute('aria-labelledby').'"]', $panel));
+        }
+    }
+
+    public function test_impact_panel_announces_results_loading_and_errors(): void
+    {
+        $xpath = $this->xpath($this->get('/')->getContent());
+        $panel = $xpath->query('//*[@data-city-quality-of-life]')->item(0);
+
+        $this->assertCount(1, $xpath->query('.//*[@data-city-qol-announcement][@role="status"][@aria-live="polite"][@aria-atomic="true"]', $panel));
+        $this->assertCount(1, $xpath->query('.//*[@data-city-qol-loading][@role="status"]', $panel));
+        $this->assertCount(1, $xpath->query('.//*[@data-city-qol-error][@role="alert"]', $panel));
+        $this->assertCount(1, $xpath->query('.//*[@data-city-qol-details][@aria-busy="false"]', $panel));
+    }
+
     public function test_configured_catalog_contains_the_acceptance_example_functions(): void
     {
         $grid = CityGrid::fromConfig();

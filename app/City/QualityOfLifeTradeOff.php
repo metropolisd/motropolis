@@ -10,6 +10,7 @@ final class QualityOfLifeTradeOff
     public function __construct(
         public readonly string $kind,
         public readonly string $functionId,
+        public readonly string $functionName,
         public readonly int $value,
         public readonly ImpactCategory $category,
         public readonly string $explanation,
@@ -26,13 +27,14 @@ final class QualityOfLifeTradeOff
     }
 
     /**
-     * @return array{kind: string, function_id: string, value: int, polarity: string, category: string, category_label: string, explanation: string}
+     * @return array{kind: string, function_id: string, function_name: string, value: int, polarity: string, category: string, category_label: string, explanation: string}
      */
     public function toArray(): array
     {
         return [
             'kind' => $this->kind,
             'function_id' => $this->functionId,
+            'function_name' => $this->functionName,
             'value' => $this->value,
             'polarity' => $this->value > 0 ? 'positive' : ($this->value < 0 ? 'negative' : 'neutral'),
             'category' => $this->category->value,

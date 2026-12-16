@@ -31,7 +31,37 @@ class QualityOfLifeAssignmentTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('delta', -1)
-            ->assertJsonPath('trade_offs.0.polarity', 'negative');
+            ->assertJsonPath('trade_offs.0.polarity', 'negative')
+            ->assertJsonPath('trade_offs.0.function_name', 'Commercieel')
+            ->assertJsonPath('trade_offs.0.explanation', fn (string $text) => str_contains($text, 'extra verkeer'));
+    }
+
+    public function test_replacing_housing_explains_the_local_loss_and_the_benefit_of_parks(): void
+    {
+        $this->postJson(route('quality-of-life.assignment'), [
+            'area' => '1,1',
+            'function_id' => 'parks',
+            'assignments' => ['1,1' => 'housing'],
+        ])->assertOk()
+            ->assertJsonPath('delta', 3)
+            ->assertJsonPath('trade_offs.0.function_name', 'Wonen')
+            ->assertJsonPath('trade_offs.0.value', -2)
+            ->assertJsonPath('trade_offs.0.explanation', fn (string $text) => str_contains($text, 'verliest woonruimte'))
+            ->assertJsonPath('trade_offs.1.function_name', 'Parken')
+            ->assertJsonPath('trade_offs.1.value', 5)
+            ->assertJsonPath('trade_offs.1.explanation', fn (string $text) => str_contains($text, 'luchtkwaliteit'));
+    }
+
+    public function test_removing_commercial_use_explains_why_the_local_score_recovers(): void
+    {
+        $this->postJson(route('quality-of-life.assignment'), [
+            'area' => '1,3',
+            'function_id' => null,
+            'assignments' => ['1,3' => 'commercial'],
+        ])->assertOk()
+            ->assertJsonPath('delta', 1)
+            ->assertJsonPath('trade_offs.0.polarity', 'positive')
+            ->assertJsonPath('trade_offs.0.explanation', fn (string $text) => str_contains($text, 'neemt de verkeersdruk af'));
     }
 
     public function test_it_rejects_functions_that_are_not_available_in_the_area(): void
@@ -70,6 +100,7 @@ class QualityOfLifeAssignmentTest extends TestCase
             ->assertJsonPath('previous_function_id', 'parks')
             ->assertJsonPath('new_function_id', null)
             ->assertJsonPath('delta', -5)
-            ->assertJsonPath('trade_offs.0.kind', 'removed');
+            ->assertJsonPath('trade_offs.0.kind', 'removed')
+            ->assertJsonPath('trade_offs.0.explanation', fn (string $text) => str_contains($text, 'Zonder park'));
     }
 }
