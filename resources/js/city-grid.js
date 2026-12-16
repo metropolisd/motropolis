@@ -245,6 +245,15 @@ export function initCityGrid(grid) {
         }
     });
 
+    if (functionsPanel) {
+        functionsPanel.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                select(null);
+            }
+        });
+    }
+
     const initiallySelected = grid.querySelector('[data-city-cell][aria-pressed="true"]');
     makeTabbable(initiallySelected ?? cells().item(0));
     updateFunctionsList(initiallySelected, false);
