@@ -13,6 +13,8 @@
     data-row="{{ $position->row }}"
     data-col="{{ $position->column }}"
     aria-pressed="false"
+    aria-rowindex="{{ $position->row }}"
+    aria-colindex="{{ $position->column }}"
     aria-label="{{ $position->label() }}: {{ $area->name() }}"
     @class([
         'group relative flex aspect-[4/3] min-h-11 cursor-pointer items-center justify-center rounded-md border p-2 text-center text-xs transition motion-reduce:transition-none sm:text-sm',

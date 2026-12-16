@@ -130,8 +130,9 @@ class CityGridTest extends TestCase
         $grid = $xpath->query('//*[@data-city-grid]')->item(0);
         $instructions = $xpath->query('//*[@id="'.$grid->getAttribute('aria-describedby').'"]');
 
-        $this->assertSame('group', $grid->getAttribute('role'));
-        $this->assertSame('city-grid-title', $grid->getAttribute('aria-labelledby'));
+        $this->assertSame('grid', $grid->getAttribute('role'));
+        $this->assertSame('3', $grid->getAttribute('aria-rowcount'));
+        $this->assertSame('4', $grid->getAttribute('aria-colcount'));
         $this->assertCount(1, $instructions);
         $this->assertStringContainsString('3 rijen en 4 kolommen.', $instructions->item(0)->textContent);
         $this->assertStringContainsString('pijltjestoetsen', $instructions->item(0)->textContent);
@@ -257,6 +258,28 @@ class CityGridTest extends TestCase
         $this->assertContains('housing', array_column($grid->areaAt(new \App\City\GridPosition(1, 1))->functions(), 'id'));
         $this->assertContains('parks', array_column($grid->areaAt(new \App\City\GridPosition(1, 1))->functions(), 'id'));
         $this->assertContains('commercial', array_column($grid->areaAt(new \App\City\GridPosition(1, 3))->functions(), 'id'));
+    }
+
+    public function test_explicit_aria_gridcell_semantics_and_coordinate_metadata(): void
+    {
+        $xpath = $this->xpath($this->get('/')->getContent());
+
+        $grid = $xpath->query('//*[@data-city-grid]')->item(0);
+
+        $this->assertCount(3, $xpath->query('.//*[@role="row"]', $grid));
+
+        foreach ($xpath->query('.//*[@role="row"]', $grid) as $rowIndex => $row) {
+            $this->assertSame((string) ($rowIndex + 1), $row->getAttribute('aria-rowindex'));
+            $this->assertCount(4, $xpath->query('.//*[@role="gridcell"]', $row));
+        }
+
+        foreach ($this->cells($this->get('/')->getContent()) as $cell) {
+            $gridCell = $cell->parentNode;
+            $this->assertSame('gridcell', $gridCell->getAttribute('role'));
+            $this->assertSame('false', $gridCell->getAttribute('aria-selected'));
+            $this->assertSame($cell->getAttribute('data-row'), $gridCell->getAttribute('aria-rowindex'));
+            $this->assertSame($cell->getAttribute('data-col'), $gridCell->getAttribute('aria-colindex'));
+        }
     }
 
     private function xpath(string $html): DOMXPath

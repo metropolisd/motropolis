@@ -14,15 +14,34 @@
             data-city-grid
             data-rows="{{ $grid->rows }}"
             data-columns="{{ $grid->columns }}"
-            role="group"
+            role="grid"
+            aria-rowcount="{{ $grid->rows }}"
+            aria-colcount="{{ $grid->columns }}"
             aria-labelledby="city-grid-title"
             aria-describedby="city-grid-instructions"
             class="grid gap-2 sm:gap-3"
             style="grid-template-columns: repeat({{ $grid->columns }}, minmax(5rem, 1fr));"
         >
-            @foreach ($grid->areas() as $area)
-                <x-city-cell :area="$area" />
-            @endforeach
+            @for ($row = 1; $row <= $grid->rows; $row++)
+                <div
+                    role="row"
+                    aria-rowindex="{{ $row }}"
+                    class="contents"
+                >
+                    @for ($column = 1; $column <= $grid->columns; $column++)
+                        <div
+                            role="gridcell"
+                            aria-rowindex="{{ $row }}"
+                            aria-colindex="{{ $column }}"
+                            aria-selected="false"
+                            data-city-grid-cell
+                            class="contents"
+                        >
+                            <x-city-cell :area="$grid->areaAt(new \App\City\GridPosition($row, $column))" />
+                        </div>
+                    @endfor
+                </div>
+            @endfor
         </div>
     </div>
 
