@@ -369,40 +369,75 @@ export function initCityGrid(grid) {
         }
     });
 
-    if (functionsPanel) {
-        functionsPanel.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape') {
-                event.preventDefault();
-                select(null);
-                return;
-            }
+    // Up and down move between functions, left and right between a function and its preview button.
+    function functionTargetFor(event) {
+        const items = [...functionsList.children];
+        const last = items.length - 1;
 
-            const buttons = [...(functionsList?.querySelectorAll('[data-function-id]') || [])];
-            const current = document.activeElement;
-            const index = buttons.indexOf(current);
+        if (event.target === functionsList) {
+            const entry = { ArrowDown: 0, Home: 0, ArrowUp: last, End: last }[event.key];
 
-            if (index === -1) {
-                return;
-            }
+            return items[entry]?.querySelector('[data-function-id]');
+        }
 
-            let targetIndex;
+        const button = event.target.closest('button');
+        const item = button?.closest('li');
+        const index = items.indexOf(item);
 
-            if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
-                targetIndex = (index + 1) % buttons.length;
-            } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
-                targetIndex = (index - 1 + buttons.length) % buttons.length;
-            } else if (event.key === 'Home') {
-                targetIndex = 0;
-            } else if (event.key === 'End') {
-                targetIndex = buttons.length - 1;
-            } else {
-                return;
-            }
+        if (index === -1) {
+            return undefined;
+        }
 
-            event.preventDefault();
-            buttons[targetIndex]?.focus();
-        });
+        if (event.key === 'ArrowLeft') {
+            return item.querySelector('[data-function-id]');
+        }
+
+        if (event.key === 'ArrowRight') {
+            return item.querySelector('[data-function-preview]');
+        }
+
+        const targetIndex = {
+            ArrowDown: index === last ? 0 : index + 1,
+            ArrowUp: index === 0 ? last : index - 1,
+            Home: 0,
+            End: last,
+        }[event.key];
+        const column = button.dataset.functionPreview ? '[data-function-preview]' : '[data-function-id]';
+
+        return items[targetIndex]?.querySelector(column);
     }
+
+    functionsPanel?.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+
+            // Clearing the selection removes the focused button, so return focus to its area.
+            const cell = grid.querySelector('[data-city-cell][aria-pressed="true"]');
+            select(null);
+            cell?.focus();
+
+            return;
+        }
+
+        // Holding Enter would otherwise keep toggling the assignment.
+        if (event.key === 'Enter' && event.repeat) {
+            event.preventDefault();
+
+            return;
+        }
+
+        // Leave browser shortcuts such as Alt+ArrowLeft alone.
+        if (!functionsList || event.altKey || event.ctrlKey || event.metaKey) {
+            return;
+        }
+
+        const target = functionTargetFor(event);
+
+        if (target) {
+            event.preventDefault();
+            target.focus();
+        }
+    });
 
     const initiallySelected = grid.querySelector('[data-city-cell][aria-pressed="true"]');
     makeTabbable(initiallySelected ?? cells().item(0));

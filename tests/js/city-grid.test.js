@@ -265,3 +265,66 @@ test('a failed calculation leaves the grid unchanged and allows retry', async (t
     assert.equal(qol('city-total').textContent, '52');
     assert.equal(qol('error').hidden, true);
 });
+
+// Dispatches a key on an element and reports which of the given elements received focus.
+function keyboard(t, Event, elements) {
+    let focused = null;
+    Object.entries(elements).forEach(([name, element]) => {
+        t.mock.method(element, 'focus', () => {
+            focused = name;
+        });
+    });
+
+    return (element, key, options = {}) => {
+        focused = null;
+        const event = new Event('keydown', { bubbles: true, cancelable: true });
+        Object.assign(event, { key, ...options });
+        element.dispatchEvent(event);
+        return { focused, prevented: event.defaultPrevented };
+    };
+}
+
+test('arrow keys, Home and End move through the functions and their preview buttons', (t) => {
+    const { button, Event } = setup(t);
+    const preview = (id) => document.querySelector(`[data-function-preview="${id}"]`);
+    const list = document.querySelector('[data-city-area-functions-list]');
+    const press = keyboard(t, Event, {
+        housing: button('housing'),
+        parks: button('parks'),
+        housingPreview: preview('housing'),
+        parksPreview: preview('parks'),
+    });
+
+    assert.equal(press(list, 'ArrowDown').focused, 'housing');
+    assert.equal(press(list, 'End').focused, 'parks');
+
+    assert.equal(press(button('housing'), 'ArrowDown').focused, 'parks');
+    assert.equal(press(button('parks'), 'ArrowDown').focused, 'housing');
+    assert.equal(press(button('housing'), 'ArrowUp').focused, 'parks');
+    assert.equal(press(button('parks'), 'Home').focused, 'housing');
+    assert.equal(press(button('housing'), 'End').focused, 'parks');
+
+    assert.equal(press(button('parks'), 'ArrowRight').focused, 'parksPreview');
+    assert.equal(press(preview('parks'), 'ArrowUp').focused, 'housingPreview');
+    assert.equal(press(preview('housing'), 'ArrowLeft').focused, 'housing');
+});
+
+test('the function list leaves Tab, activation and browser shortcuts to the browser', (t) => {
+    const { button, Event } = setup(t);
+    const press = keyboard(t, Event, { housing: button('housing'), parks: button('parks') });
+
+    for (const [key, options] of [['Tab'], ['Enter'], [' '], ['ArrowLeft', { altKey: true }], ['ArrowDown', { metaKey: true }]]) {
+        assert.deepEqual(press(button('housing'), key, options), { focused: null, prevented: false });
+    }
+    assert.equal(press(button('housing'), 'Enter', { repeat: true }).prevented, true);
+});
+
+test('Escape in the function list clears the selection and returns focus to the area', (t) => {
+    const { second, button, Event } = setup(t);
+    second.click();
+    const press = keyboard(t, Event, { second });
+
+    assert.deepEqual(press(button('commercial'), 'Escape'), { focused: 'second', prevented: true });
+    assert.equal(second.getAttribute('aria-pressed'), 'false');
+    assert.equal(document.querySelector('[data-city-area-functions-list]').hidden, true);
+});
