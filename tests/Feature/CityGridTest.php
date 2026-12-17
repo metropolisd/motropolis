@@ -247,6 +247,19 @@ class CityGridTest extends TestCase
         $this->assertSame('Mogelijke functies in gebied', trim($title->item(0)->textContent));
     }
 
+    public function test_function_list_is_described_by_keyboard_instructions(): void
+    {
+        $xpath = $this->xpath($this->get('/')->getContent());
+
+        $list = $xpath->query('//*[@data-city-area-functions-list]')->item(0);
+        $instructions = $xpath->query('//*[@id="city-area-functions-instructions"]');
+
+        $this->assertContains('city-area-functions-instructions', explode(' ', $list->getAttribute('aria-describedby')));
+        $this->assertCount(1, $instructions);
+        $this->assertStringContainsString('pijl omhoog en omlaag', $instructions->item(0)->textContent);
+        $this->assertStringContainsString('Escape', $instructions->item(0)->textContent);
+    }
+
     public function test_only_one_functions_panel_is_rendered(): void
     {
         $xpath = $this->xpath($this->get('/')->getContent());

@@ -19,6 +19,10 @@
         </p>
     </div>
 
+    <p id="city-area-functions-instructions" class="mb-4 text-sm text-slate-600">
+        Ga met Tab naar de lijst. Gebruik pijl omhoog en omlaag om tussen functies te bewegen, pijl links en rechts om te wisselen tussen een functie en het voorbeeld, Enter of spatie om te kiezen en Escape om terug te gaan naar het stadsgebied en de selectie op te heffen.
+    </p>
+
     <!-- Screen-reader live region for immediate function list updates -->
     <div
         data-city-area-functions-announcement
@@ -39,7 +43,7 @@
         data-city-area-functions-list
         tabindex="0"
         aria-labelledby="city-area-functions-title"
-        aria-describedby="city-area-functions-subtitle"
+        aria-describedby="city-area-functions-subtitle city-area-functions-instructions"
         hidden
         class="divide-y divide-slate-200 rounded-md border border-slate-200 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
     ></ul>
